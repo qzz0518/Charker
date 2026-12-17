@@ -20,23 +20,28 @@ final class ChargeDoneNotifier: NSObject, UNUserNotificationCenterDelegate {
     }
 
     /// Asks the first time; afterwards answers with what System Settings says.
-    /// Nil when notifications can be shown, otherwise why not.
-    func authorize() async -> String? {
-        guard Self.isAvailable else { return L10n.text("通知已在系统设置里关闭") }
+    /// `problem` is nil when notifications can be shown, otherwise why not;
+    /// `evidence` is what the system actually answered, for the diagnostics log.
+    func authorize() async -> (problem: String?, evidence: String) {
+        let off = L10n.text("通知已在系统设置里关闭")
+        guard Self.isAvailable else { return (off, "no app bundle") }
         let center = UNUserNotificationCenter.current()
-        switch await center.notificationSettings().authorizationStatus {
+        let status = await center.notificationSettings().authorizationStatus
+        switch status {
         case .notDetermined:
             do {
-                return try await center.requestAuthorization(options: [.alert, .sound])
-                    ? nil
-                    : L10n.text("通知已在系统设置里关闭")
+                let granted = try await center.requestAuthorization(options: [.alert, .sound])
+                return (granted ? nil : off, "status notDetermined, request granted=\(granted)")
             } catch {
-                return L10n.format("通知没能打开：%@", error.localizedDescription)
+                return (
+                    L10n.format("通知没能打开：%@", error.localizedDescription),
+                    "status notDetermined, request failed: \(error)"
+                )
             }
         case .denied:
-            return L10n.text("通知已在系统设置里关闭")
+            return (off, "status denied")
         default:
-            return nil
+            return (nil, "status \(status.rawValue)")
         }
     }
 

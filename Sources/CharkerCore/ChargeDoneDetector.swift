@@ -4,9 +4,11 @@ import Foundation
 /// ``threshold`` and stayed there for ``duration``, by reading time rather than
 /// by count, after it had been charging above it.
 ///
-/// A port that is unplugged, switched off or drawing nothing at all is not
-/// "finished": the person just pulled the cable, and telling them it is full
-/// would be wrong. That port simply starts over.
+/// A port that is switched off, or on with no voltage (nothing attached), has
+/// been unplugged, and telling the person it is full would be wrong; that port
+/// simply starts over. A device still attached but drawing nothing — a power
+/// bank or earbud case that has stopped — is below the threshold like any
+/// other, and finishes.
 public struct ChargeDoneDetector: Sendable, Equatable {
     public var threshold: Double
     public var duration: TimeInterval
@@ -42,7 +44,7 @@ public struct ChargeDoneDetector: Sendable, Equatable {
 
         for port in reading.ports {
             let id = port.port
-            guard port.isDelivering else {
+            guard port.isOn, port.voltage > 3 else {
                 disarm(id)
                 continue
             }

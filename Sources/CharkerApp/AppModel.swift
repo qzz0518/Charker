@@ -3556,9 +3556,9 @@ final class AppModel: ObservableObject {
         guard preferences.chargeDoneAlertEnabled else { return }
         Task { [weak self] in
             guard let self else { return }
-            let problem = await self.chargeDoneNotifier.authorize()
-            if let problem, problem != self.chargeDoneNotificationProblem {
-                self.diagnostics.record("ALERT", "notifications unavailable: \(problem)")
+            let (problem, evidence) = await self.chargeDoneNotifier.authorize()
+            if problem != self.chargeDoneNotificationProblem {
+                self.diagnostics.record("ALERT", "notifications: \(evidence)")
             }
             self.chargeDoneNotificationProblem = problem
         }

@@ -9,8 +9,8 @@ final class ChargeDoneDetectorTests: XCTestCase {
         reading([port: watts], at: seconds)
     }
 
-    /// 5 V and whatever current makes the wattage; 0 W is an idle port that is
-    /// on but drawing nothing, nil leaves the port out of the reading.
+    /// 5 V and whatever current makes the wattage, so 0 W is a device still
+    /// attached and drawing nothing; nil leaves the port out of the reading.
     private func reading(_ watts: [ChargerPortID: Double?], at seconds: TimeInterval) -> ChargerReading {
         let ports = watts.compactMap { id, value -> ChargerPortReading? in
             guard let value else { return nil }
@@ -19,6 +19,16 @@ final class ChargeDoneDetectorTests: XCTestCase {
             )
         }
         return ChargerReading(product: .a2687, ports: ports, receivedAt: start.addingTimeInterval(seconds))
+    }
+
+    /// Nothing attached: the port is on but has no voltage, as the 160W and
+    /// the simulator report an empty port. `statusCode: 0` is a port switched off.
+    private func empty(at seconds: TimeInterval, statusCode: UInt8 = 1) -> ChargerReading {
+        ChargerReading(
+            product: .a2687,
+            ports: [ChargerPortReading(port: .c1, statusCode: statusCode, voltage: 0, current: 0, power: 0)],
+            receivedAt: start.addingTimeInterval(seconds)
+        )
     }
 
     func testFiresOnceAfterStayingBelowForTheWholeDuration() {
@@ -59,11 +69,26 @@ final class ChargeDoneDetectorTests: XCTestCase {
     func testUnpluggingIsNotFinishing() {
         var detector = ChargeDoneDetector(threshold: 1, duration: 60)
         _ = detector.observe(reading(18, at: 0))
-        XCTAssertEqual(detector.observe(reading(0, at: 6)), [])
-        XCTAssertEqual(detector.observe(reading(0, at: 120)), [])
-        XCTAssertEqual(detector.observe(reading([.c1: nil], at: 180)), [])
-        XCTAssertEqual(detector.observe(reading(0.5, at: 240)), [], "a new device has to charge first")
+        XCTAssertEqual(detector.observe(empty(at: 6)), [])
+        XCTAssertEqual(detector.observe(empty(at: 120)), [])
+        XCTAssertEqual(detector.observe(reading(0.5, at: 180)), [], "a new device has to charge first")
         XCTAssertEqual(detector.observe(reading(0.5, at: 400)), [])
+
+        _ = detector.observe(reading(18, at: 500))
+        XCTAssertEqual(detector.observe(empty(at: 506, statusCode: 0)), [], "switched off")
+        XCTAssertEqual(detector.observe(empty(at: 600, statusCode: 0)), [])
+
+        _ = detector.observe(reading(18, at: 700))
+        XCTAssertEqual(detector.observe(reading([.c1: nil], at: 706)), [], "left out of the reading")
+        XCTAssertEqual(detector.observe(reading(0.5, at: 800)), [])
+    }
+
+    func testADeviceThatStopsDrawingWhenFullFinishes() {
+        // A power bank or earbud case: still attached, 0 A once it is full.
+        var detector = ChargeDoneDetector(threshold: 1, duration: 60)
+        _ = detector.observe(reading(10, at: 0))
+        XCTAssertEqual(detector.observe(reading(0, at: 6)), [])
+        XCTAssertEqual(detector.observe(reading(0, at: 66)).map(\.port), [.c1])
     }
 
     func testAGapInTheReadingsRestartsTheClock() {
