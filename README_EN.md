@@ -34,6 +34,7 @@ The 160W connects directly over Bluetooth; the 250W connects through your Anker 
   - 160W: port on/off and countdowns; display language, brightness, auto-lock, and orientation; fixed allocation; custom charging mode.
   - 250W: port on/off, countdowns, and schedules; charging modes and priority ports; custom charging modes; display, clock screensaver, and themes; Labs switches.
 - **Apple Home**: add each port to the Home app to see its power (iOS 27) and switch it.
+- **Charge complete alert** (Mac): a notification once a port stays below a set power for a while, optionally also posted to your own URL (ServerChan, Bark and the like).
 - **Simulated charger**: try the interface without a charger; simulated data stays out of your real history.
 - **Chinese and English**, with in-app updates.
 
@@ -76,6 +77,7 @@ currently selected in Charker updates in Home.
 - **Connect to Apple Home** is off by default. When on, port states and power go encrypted over your local
   network to your Home.
 - Energy history and settings stay on this computer. There is no Charker server and no usage data collection.
+- With a push URL set, the charge complete alert (port, voltage, current, power) is sent to that URL.
 - Passwords and SMS codes are never saved. The 250W login token lives in Keychain (on Windows, encrypted by the
   system on this PC) and is deleted when you sign out; the charger stays bound in the official app.
 - The 250W's custom charging modes, Labs switches, and uploaded clock pictures are saved to your Anker

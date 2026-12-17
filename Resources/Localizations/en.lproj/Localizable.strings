@@ -1003,3 +1003,22 @@
 "1 到 1435 分钟。" = "1 to 1,435 minutes.";
 "有设备插到设为 0 W 的端口时，切回 AI 模式。" = "When a device is plugged into a port set to 0 W, switch back to AI mode.";
 "先打开时钟屏保。" = "Turn on the clock screensaver first.";
+
+/* 充满提醒 (Charge Complete Alert) — #6 */
+"充满提醒" = "Charge Complete Alert";
+"充满时通知" = "Notify When Charged";
+"通知已在系统设置里关闭" = "Notifications are off in System Settings";
+"打开通知设置" = "Open Notification Settings";
+"功率低于" = "Power Below";
+"持续" = "For";
+"W" = "W";
+"推送网址（可选）" = "Push URL (optional)";
+"发送测试" = "Send Test";
+"只支持 http 或 https 网址" = "Only http and https URLs work";
+"提醒会以 JSON POST 到这个网址，方糖、Bark 可以直接用。" = "The alert is POSTed to this URL as JSON, which ServerChan and Bark take as is.";
+"%@ 充满了" = "%@ is charged";
+"%@（%@）充满了" = "%@ (%@) is charged";
+"测试：C1 充满了" = "Test: C1 is charged";
+"推送网址返回了 %d" = "The push URL answered %d";
+"通知没能打开：%@" = "Notifications could not be turned on: %@";
+"推送失败：%@" = "Push failed: %@";

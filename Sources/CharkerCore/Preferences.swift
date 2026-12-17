@@ -129,6 +129,16 @@ public struct Preferences: Sendable, Equatable {
     /// User nicknames for C1/C2/C3/C4/A1/A2 ("MacBook", "iPhone", …).
     /// Always six entries; A2687 simply uses the first three.
     public var portNicknames = Array(repeating: "", count: ChargerPortID.allCases.count)
+    /// Charge-done alert (#6): a notification once a port has stayed under
+    /// ``chargeDoneWatts`` for ``chargeDoneMinutes`` after charging above it.
+    public var chargeDoneAlertEnabled = false
+    public var chargeDoneWatts = 1
+    public var chargeDoneMinutes = 1
+    /// Where the same alert is also POSTed as JSON. Empty: notification only.
+    public var chargeDoneWebhookURL = ""
+
+    public static let chargeDoneWattsRange = 1...10
+    public static let chargeDoneMinutesRange = 1...10
 
     public init() {}
 
@@ -227,6 +237,10 @@ public final class PreferencesStore: @unchecked Sendable {
         static let showsMenuBarIcon = "showsMenuBarIcon"
         static let menuBarIconSymbol = "menuBarIconSymbol"
         static let portNicknames = "portNicknames"
+        static let chargeDoneAlertEnabled = "chargeDoneAlertEnabled"
+        static let chargeDoneWatts = "chargeDoneWatts"
+        static let chargeDoneMinutes = "chargeDoneMinutes"
+        static let chargeDoneWebhookURL = "chargeDoneWebhookURL"
         static let clientID = "clientID"
         static let peripheralID = "peripheralID"
     }
@@ -346,6 +360,18 @@ public final class PreferencesStore: @unchecked Sendable {
                 $0 < nicknames.count ? nicknames[$0] : ""
             }
         }
+        prefs.chargeDoneAlertEnabled = defaults.bool(forKey: Key.chargeDoneAlertEnabled)
+        if defaults.object(forKey: Key.chargeDoneWatts) != nil {
+            prefs.chargeDoneWatts = Preferences.chargeDoneWattsRange.clamping(
+                defaults.integer(forKey: Key.chargeDoneWatts)
+            )
+        }
+        if defaults.object(forKey: Key.chargeDoneMinutes) != nil {
+            prefs.chargeDoneMinutes = Preferences.chargeDoneMinutesRange.clamping(
+                defaults.integer(forKey: Key.chargeDoneMinutes)
+            )
+        }
+        prefs.chargeDoneWebhookURL = defaults.string(forKey: Key.chargeDoneWebhookURL) ?? ""
         // Template-only configurations (pre-items builds) migrate on load, so
         // the structured editor and the title agree from the first frame.
         if prefs.menuBarItemsJSON.isEmpty {
@@ -418,6 +444,16 @@ public final class PreferencesStore: @unchecked Sendable {
         defaults.set(prefs.showsMenuBarIcon, forKey: Key.showsMenuBarIcon)
         defaults.set(prefs.menuBarIconSymbol, forKey: Key.menuBarIconSymbol)
         defaults.set(prefs.portNicknames, forKey: Key.portNicknames)
+        defaults.set(prefs.chargeDoneAlertEnabled, forKey: Key.chargeDoneAlertEnabled)
+        defaults.set(
+            Preferences.chargeDoneWattsRange.clamping(prefs.chargeDoneWatts),
+            forKey: Key.chargeDoneWatts
+        )
+        defaults.set(
+            Preferences.chargeDoneMinutesRange.clamping(prefs.chargeDoneMinutes),
+            forKey: Key.chargeDoneMinutes
+        )
+        defaults.set(prefs.chargeDoneWebhookURL, forKey: Key.chargeDoneWebhookURL)
     }
 
     private func storedDouble(forKey key: String) -> Double? {
@@ -465,4 +501,8 @@ public final class PreferencesStore: @unchecked Sendable {
         get { defaults.string(forKey: Key.peripheralID).flatMap(UUID.init(uuidString:)) }
         set { defaults.set(newValue?.uuidString, forKey: Key.peripheralID) }
     }
+}
+
+private extension ClosedRange where Bound == Int {
+    func clamping(_ value: Int) -> Int { Swift.min(Swift.max(value, lowerBound), upperBound) }
 }

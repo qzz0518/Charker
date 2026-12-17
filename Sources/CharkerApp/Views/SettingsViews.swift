@@ -283,6 +283,8 @@ struct AdvancedView: View {
                 )
             }
 
+            ChargeDoneSettings(model: model)
+
             SettingsGroup(title: "测试") {
                 SwitchRow(
                     title: "演示模式（模拟充电器）",
@@ -338,6 +340,89 @@ struct AdvancedView: View {
         model.loginItemStatus == .requiresApproval
             ? L10n.text("等待在系统设置中批准")
             : nil
+    }
+}
+
+/// 充满提醒 (#6): one rule — power under N W for M minutes after charging —
+/// a notification, and optionally the same alert POSTed to the user's URL.
+private struct ChargeDoneSettings: View {
+    @ObservedObject var model: AppModel
+    @State private var webhookDraft = ""
+
+    private var webhookIsInvalid: Bool {
+        let text = webhookDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        return !text.isEmpty && ChargeDoneWebhook.url(from: text) == nil
+    }
+
+    var body: some View {
+        SettingsGroup(title: "充满提醒") {
+            SwitchRow(
+                title: "充满时通知",
+                subtitle: model.preferences.chargeDoneAlertEnabled
+                    ? model.chargeDoneNotificationProblem
+                    : nil,
+                isOn: Binding(
+                    get: { model.preferences.chargeDoneAlertEnabled },
+                    set: { model.setChargeDoneAlert($0) }
+                )
+            )
+            if model.preferences.chargeDoneAlertEnabled {
+                if model.chargeDoneNotificationProblem != nil {
+                    Button("打开通知设置") { model.openNotificationSettings() }
+                        .buttonStyle(CharkerActionButtonStyle())
+                }
+                SliderRow(
+                    title: "功率低于",
+                    value: $model.preferences.chargeDoneWatts,
+                    range: Preferences.chargeDoneWattsRange,
+                    unit: "W"
+                )
+                SliderRow(
+                    title: "持续",
+                    value: $model.preferences.chargeDoneMinutes,
+                    range: Preferences.chargeDoneMinutesRange,
+                    unit: "分钟"
+                )
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    HStack(spacing: Space.s) {
+                        TextField(L10n.text("推送网址（可选）"), text: $webhookDraft)
+                            .textFieldStyle(.roundedBorder)
+                            .onSubmit(commitWebhook)
+                        Button("发送测试") {
+                            commitWebhook()
+                            model.sendTestChargeDoneAlert()
+                        }
+                        .buttonStyle(CharkerActionButtonStyle())
+                    }
+                    if webhookIsInvalid {
+                        Text("只支持 http 或 https 网址")
+                            .font(Typo.caption)
+                            .foregroundStyle(Palette.dangerText)
+                    } else if let error = model.chargeDoneWebhookError {
+                        Text(verbatim: error)
+                            .font(Typo.caption)
+                            .foregroundStyle(Palette.dangerText)
+                            .fixedSize(horizontal: false, vertical: true)
+                    } else {
+                        Text("提醒会以 JSON POST 到这个网址，方糖、Bark 可以直接用。")
+                            .font(Typo.caption)
+                            .foregroundStyle(Palette.textTertiary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+        }
+        .onAppear {
+            webhookDraft = model.preferences.chargeDoneWebhookURL
+            model.refreshChargeDoneAuthorization()
+        }
+        .onDisappear(perform: commitWebhook)
+    }
+
+    private func commitWebhook() {
+        let text = webhookDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard text != model.preferences.chargeDoneWebhookURL else { return }
+        model.preferences.chargeDoneWebhookURL = text
     }
 }
 

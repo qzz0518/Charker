@@ -223,6 +223,17 @@ final class AppModel: ObservableObject {
     /// `cancel()` is not reachable from here — ``ChargerSession/pushCover`` owns
     /// the ``CoverTransferSession`` it builds.
     private var coverPushTask: Task<Void, Never>?
+    /// Charge-done alert (#6). One detector: only one charger is read at a time,
+    /// and it starts over whenever that changes.
+    let chargeDoneNotifier = ChargeDoneNotifier()
+    private var chargeDoneDetector = ChargeDoneDetector(threshold: 1, duration: 60)
+    private var chargeDoneProduct: ChargerProduct?
+    private var lastChargeDoneReadingAt: Date?
+    /// Why notifications cannot be shown (turned off in System Settings, or the
+    /// request failed); nil when they can.
+    @Published private(set) var chargeDoneNotificationProblem: String?
+    /// Why the last POST to the user's URL failed; nil after one that worked.
+    @Published private(set) var chargeDoneWebhookError: String?
     /// The reference the last push used, so a failed *selection* can be retried
     /// with one cheap frame instead of re-uploading 24 KB of pixels.
     private var lastCoverReference: CoverImageReference?
@@ -888,6 +899,9 @@ final class AppModel: ObservableObject {
             lastChargerID = id
         }
         recordEnergy(from: snapshot)
+        if preferences.chargeDoneAlertEnabled, !snapshot.isDemo, let telemetry = snapshot.telemetry {
+            checkChargeDone(ChargerReading(a2687: telemetry))
+        }
         // Derived before the publish so the render that the publish triggers
         // already sees the matching series. Deliberately not @Published: it
         // changes exactly when `snapshot` does, and a second published property
@@ -939,6 +953,7 @@ final class AppModel: ObservableObject {
         saveEnergyHistory()
         lastRecordedEnergyAt = nil
         connectedAt = nil
+        chargeDoneDetector.reset()
         // A push still running was writing into the other charger's slots.
         coverPushTask?.cancel()
         lastCoverReference = nil
@@ -1065,6 +1080,9 @@ final class AppModel: ObservableObject {
                 a2345EnergyHistory.record(measurement)
                 scheduleEnergySave()
             }
+        }
+        if preferences.chargeDoneAlertEnabled, !next.isDemo, let reading = next.reading {
+            checkChargeDone(reading)
         }
         a2345Snapshot = next
     }
@@ -3463,6 +3481,88 @@ final class AppModel: ObservableObject {
             energyWh: energyWattSeconds / 3600,
             connectedAt: connectedAt
         )
+    }
+
+    // MARK: - Charge-done alert
+
+    private func checkChargeDone(_ reading: ChargerReading) {
+        guard reading.receivedAt != lastChargeDoneReadingAt else { return }
+        lastChargeDoneReadingAt = reading.receivedAt
+        if chargeDoneProduct != reading.product {
+            chargeDoneProduct = reading.product
+            chargeDoneDetector.reset()
+        }
+        chargeDoneDetector.threshold = Double(preferences.chargeDoneWatts)
+        chargeDoneDetector.duration = TimeInterval(preferences.chargeDoneMinutes * 60)
+        for port in chargeDoneDetector.observe(reading) {
+            alertChargeDone(port, product: reading.product, at: reading.receivedAt)
+        }
+    }
+
+    private func alertChargeDone(_ port: ChargerPortReading, product: ChargerProduct, at date: Date) {
+        let index = port.port.rawValue
+        let nickname = index < preferences.portNicknames.count
+            ? preferences.portNicknames[index].trimmingCharacters(in: .whitespaces)
+            : ""
+        let title = nickname.isEmpty
+            ? L10n.format("%@ 充满了", port.port.label)
+            : L10n.format("%@（%@）充满了", nickname, port.port.label)
+        let device = activeDisplayName ?? product.displayName
+        diagnostics.record("ALERT", "charge done on \(port.port.label) at \(port.power) W")
+        deliverChargeDone(ChargeDoneWebhook.Event(
+            title: title, device: device, port: port.port.label,
+            voltage: port.voltage, current: port.current, power: port.power, at: date
+        ))
+    }
+
+    private func deliverChargeDone(_ event: ChargeDoneWebhook.Event) {
+        chargeDoneNotifier.post(title: event.title, body: event.device)
+        guard let url = ChargeDoneWebhook.url(from: preferences.chargeDoneWebhookURL) else { return }
+        let request = ChargeDoneWebhook.request(to: url, event: event)
+        Task { [weak self] in
+            let failure = await ChargeDoneNotifier.send(request)
+            guard let self else { return }
+            self.chargeDoneWebhookError = failure
+            if let failure { self.diagnostics.record("ALERT", "webhook failed: \(failure)") }
+        }
+    }
+
+    /// Turning the alert on asks for notification permission there and then,
+    /// so the answer is on screen next to the switch rather than at 2 a.m.
+    func setChargeDoneAlert(_ enabled: Bool) {
+        preferences.chargeDoneAlertEnabled = enabled
+        chargeDoneDetector.reset()
+        guard enabled else { return }
+        refreshChargeDoneAuthorization()
+    }
+
+    func refreshChargeDoneAuthorization() {
+        guard preferences.chargeDoneAlertEnabled else { return }
+        Task { [weak self] in
+            guard let self else { return }
+            let problem = await self.chargeDoneNotifier.authorize()
+            if let problem, problem != self.chargeDoneNotificationProblem {
+                self.diagnostics.record("ALERT", "notifications unavailable: \(problem)")
+            }
+            self.chargeDoneNotificationProblem = problem
+        }
+    }
+
+    /// The same notification and POST a real alert sends, so the URL can be
+    /// checked without waiting for a phone to fill up.
+    func sendTestChargeDoneAlert() {
+        let device = activeDisplayName ?? activeProduct.displayName
+        deliverChargeDone(ChargeDoneWebhook.Event(
+            title: L10n.text("测试：C1 充满了"), device: device, port: "C1",
+            voltage: 5, current: 0.1, power: 0.5, at: Date()
+        ))
+    }
+
+    func openNotificationSettings() {
+        let id = Bundle.main.bundleIdentifier ?? ""
+        if let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=\(id)") {
+            NSWorkspace.shared.open(url)
+        }
     }
 
     // MARK: - Energy history

@@ -182,6 +182,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.openMainWindow()
         })
         lightweightMode = LightweightModeController(model: model)
+        model.chargeDoneNotifier.onOpen = { [weak self] in self?.openMainWindow() }
+        model.refreshChargeDoneAuthorization()
         observeWindowSizing()
         observeMainWindowPresence()
         model.start()
