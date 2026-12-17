@@ -228,7 +228,7 @@ type PortTelemetry struct {
 	Voltage float64
 	// Current is amps (mA/1000).
 	Current float64
-	// Power is watts (cW/100).
+	// Power is watts, from Voltage × Current; see decodePort.
 	Power float64
 	// Cable is valid only when HasCable is true; nil is not representable, so
 	// HasCable carries the "reported at all" distinction.
@@ -540,12 +540,21 @@ func decodePort(port Port, value TypedValue, ok bool) (PortTelemetry, bool) {
 	data := value.Data
 	extra := make([]byte, len(data)-7)
 	copy(extra, data[7:])
+	voltage := float64(binary.LittleEndian.Uint16(data[1:3])) / 1000.0
+	current := float64(binary.LittleEndian.Uint16(data[3:5])) / 1000.0
+	// The cW field is not always a measurement: with Xiaomi HyperCharge it
+	// carries the negotiated rating (#4: 100.0 W next to 9.61 V × 2.51 A on a
+	// 60 W cable). Kept only when a reading is missing.
+	power := float64(binary.LittleEndian.Uint16(data[5:7])) / 100.0
+	if voltage > 0 && current > 0 {
+		power = voltage * current
+	}
 	return PortTelemetry{
 		Port:       port,
 		StatusCode: data[0],
-		Voltage:    float64(binary.LittleEndian.Uint16(data[1:3])) / 1000.0,
-		Current:    float64(binary.LittleEndian.Uint16(data[3:5])) / 1000.0,
-		Power:      float64(binary.LittleEndian.Uint16(data[5:7])) / 100.0,
+		Voltage:    voltage,
+		Current:    current,
+		Power:      power,
 		ExtraBytes: extra,
 	}, true
 }

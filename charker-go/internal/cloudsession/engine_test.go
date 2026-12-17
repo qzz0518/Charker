@@ -52,11 +52,11 @@ func TestFullSessionReachesMonitoringAndWritesAreAcknowledged(t *testing.T) {
 	sub.message(t, fxRealtime)
 	s = h.waitFor("monitoring", func(s Snapshot) bool { return s.Stage == PhaseMonitoring })
 	if s.Phase != session.PhasePolling || !s.Live || s.Reading == nil || len(s.Reading.Ports) != 6 ||
-		math.Abs(s.Reading.TotalWatts-23.94) > 1e-9 || len(s.History) != 1 || len(s.History[0].PerPort) != 6 {
+		math.Abs(s.Reading.TotalWatts-24.55) > 1e-9 || len(s.History) != 1 || len(s.History[0].PerPort) != 6 {
 		t.Fatalf("reading %+v history %+v", s.Reading, s.History)
 	}
 	c1 := s.Telemetry.Ports[0]
-	if c1.Port != "C1" || c1.StatusCode != 1 || math.Abs(c1.Power-23.84) > 1e-9 || c1.Control != nil {
+	if c1.Port != "C1" || c1.StatusCode != 1 || math.Abs(c1.Power-14.984*1.632) > 1e-9 || c1.Control != nil {
 		t.Fatalf("C1 %+v", c1)
 	}
 	if b := s.A2345.ControlBlocker; b == nil || b.Key != "正在读取充电器设置" {

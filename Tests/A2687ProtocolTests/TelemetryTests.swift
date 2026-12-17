@@ -47,6 +47,19 @@ final class TelemetryTests: XCTestCase {
         XCTAssertEqual(telemetry.sourceOpcode, A2687.Opcode.realtimeReport)
     }
 
+    func testPowerIsVoltageTimesCurrentNotTheFirmwareRating() throws {
+        // #4: Xiaomi HyperCharge on a 60 W cable, firmware reporting 100.0 W.
+        let payload = try report([
+            TLV(id: A2687.Field.a5, value: portStruct(status: 1, mV: 9610, mA: 2510, cW: 10000)),
+            TLV(id: A2687.Field.a6, value: portStruct(status: 1, mV: 5000, mA: 0, cW: 50)),
+        ])
+        let telemetry = try XCTUnwrap(TelemetryDecoder.decode(payload, opcode: A2687.Opcode.realtimeReport))
+        XCTAssertEqual(try XCTUnwrap(telemetry.port(.c1)).power, 9.61 * 2.51, accuracy: 0.0001)
+        // No current reading: the firmware's own figure is all there is.
+        XCTAssertEqual(try XCTUnwrap(telemetry.port(.c2)).power, 0.5, accuracy: 0.0001)
+        XCTAssertEqual(telemetry.totalPower, 9.61 * 2.51 + 0.5, accuracy: 0.0001)
+    }
+
     func testOffPortDoesNotContributeToTheTotal() throws {
         // A stale non-zero reading behind an off flag must not be summed.
         let payload = try report([

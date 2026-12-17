@@ -14,11 +14,25 @@ final class A2345MessageTests: XCTestCase {
         XCTAssertEqual(telemetry.ports[.c1]?.centiwatts, 2_384)
         XCTAssertEqual(telemetry.ports[.c1]?.voltage ?? 0, 14.984, accuracy: 0.000_1)
         XCTAssertEqual(telemetry.ports[.c1]?.current ?? 0, 1.632, accuracy: 0.000_1)
-        XCTAssertEqual(telemetry.ports[.c1]?.power ?? 0, 23.84, accuracy: 0.000_1)
+        XCTAssertEqual(telemetry.ports[.c1]?.power ?? 0, 14.984 * 1.632, accuracy: 0.000_1)
         XCTAssertEqual(telemetry.ports[.c3]?.voltage ?? 0, 5.0, accuracy: 0.000_1)
         XCTAssertEqual(telemetry.ports[.a1]?.power, 0)
         XCTAssertEqual(telemetry.ports[.a2]?.power, 0)
         XCTAssertEqual(telemetry.timestamp, 0x12345678)
+    }
+
+    func testPowerIsVoltageTimesCurrentNotTheFirmwareRating() {
+        // #4: Xiaomi HyperCharge, firmware reporting 100.0 W.
+        let xiaomi = A2345PortReading(
+            status: 1, millivolts: 9_610, milliamps: 2_510, centiwatts: 10_000
+        )
+        XCTAssertEqual(xiaomi.power, 9.61 * 2.51, accuracy: 0.000_1)
+        XCTAssertEqual(xiaomi.centiwatts, 10_000)
+
+        let noCurrent = A2345PortReading(
+            status: 1, millivolts: 5_000, milliamps: 0, centiwatts: 50
+        )
+        XCTAssertEqual(noCurrent.power, 0.5, accuracy: 0.000_1)
     }
 
     func testOldFirmwareWithoutA9RemainsValid() throws {

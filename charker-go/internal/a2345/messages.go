@@ -120,8 +120,16 @@ func (r PortReading) Voltage() float64 { return float64(r.Millivolts) * 0.001 }
 // Current in amperes.
 func (r PortReading) Current() float64 { return float64(r.Milliamps) * 0.001 }
 
-// Power in watts.
-func (r PortReading) Power() float64 { return float64(r.Centiwatts) * 0.01 }
+// Power in watts, from the measured voltage and current. Centiwatts is not
+// always a measurement: with Xiaomi HyperCharge the firmware puts the
+// negotiated rating there (#4: 100.0 W next to 9.61 V × 2.51 A). It is used
+// only when one of the two readings is missing.
+func (r PortReading) Power() float64 {
+	if r.Millivolts > 0 && r.Milliamps > 0 {
+		return r.Voltage() * r.Current()
+	}
+	return float64(r.Centiwatts) * 0.01
+}
 
 // A8Slot is one of the four C1…C4 raw metadata slots in field A8. Both words
 // stay deliberately unnamed until a second known-device differential test.

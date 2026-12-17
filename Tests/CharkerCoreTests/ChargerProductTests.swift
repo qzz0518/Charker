@@ -91,7 +91,7 @@ final class ChargerProductTests: XCTestCase {
 
         XCTAssertEqual(reading.ports.count, 6)
         XCTAssertEqual(reading.port(.a2)?.current ?? 0, 0.105, accuracy: 0.000_1)
-        XCTAssertEqual(reading.port(.c4)?.power ?? 0, 0.53, accuracy: 0.000_1)
+        XCTAssertEqual(reading.port(.c4)?.power ?? 0, 5 * 0.103, accuracy: 0.000_1)
     }
 
     func testMainlandPortTailOnlyDescribesActivePorts() {

@@ -2,6 +2,7 @@ package a2687
 
 import (
 	"errors"
+	"math"
 	"reflect"
 	"testing"
 
@@ -64,6 +65,24 @@ func TestDecodesThreePortsAndDerivesTheTotal(t *testing.T) {
 	}
 	if telemetry.AllFields.Occurrences(FieldA5) != 1 {
 		t.Error("allFields lost the port struct")
+	}
+}
+
+// #4: Xiaomi HyperCharge on a 60 W cable, firmware reporting 100.0 W.
+func TestPowerIsVoltageTimesCurrentNotTheFirmwareRating(t *testing.T) {
+	payload := telemetryFields(
+		NewTLV(FieldA5, portStruct(1, 9610, 2510, 10000)),
+		NewTLV(FieldA6, portStruct(1, 5000, 0, 50)),
+	)
+	telemetry := DecodeTelemetry(payload, OpcodeRealtimeReport, commandEpoch())
+	c1, _ := telemetry.Port(PortC1)
+	if math.Abs(c1.Power-9.61*2.51) > 0.0001 {
+		t.Errorf("C1 power = %v, want %v", c1.Power, 9.61*2.51)
+	}
+	// No current reading: the firmware's own figure is all there is.
+	c2, _ := telemetry.Port(PortC2)
+	if math.Abs(c2.Power-0.5) > 0.0001 {
+		t.Errorf("C2 power = %v, want the firmware's 0.5", c2.Power)
 	}
 }
 

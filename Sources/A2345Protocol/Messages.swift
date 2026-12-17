@@ -90,7 +90,13 @@ public struct A2345PortReading: Sendable, Equatable {
     public var isActive: Bool { status == 1 }
     public var voltage: Double { Double(millivolts) * 0.001 }
     public var current: Double { Double(milliamps) * 0.001 }
-    public var power: Double { Double(centiwatts) * 0.01 }
+    /// Output power, from the measured voltage and current. `centiwatts` is
+    /// not always a measurement: with Xiaomi HyperCharge the firmware puts the
+    /// negotiated rating there (#4: 100.0 W next to 9.61 V × 2.51 A). It is
+    /// used only when one of the two readings is missing.
+    public var power: Double {
+        millivolts > 0 && milliamps > 0 ? voltage * current : Double(centiwatts) * 0.01
+    }
 }
 
 /// One of the four C1...C4 raw metadata slots in field A8.

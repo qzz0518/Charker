@@ -50,7 +50,7 @@ func TestDecodesSixPortRealtimeTelemetryAndScaling(t *testing.T) {
 	if c1.Status != 1 || c1.Millivolts != 14_984 || c1.Milliamps != 1_632 || c1.Centiwatts != 2_384 {
 		t.Errorf("c1 = %+v", c1)
 	}
-	if !near(c1.Voltage(), 14.984) || !near(c1.Current(), 1.632) || !near(c1.Power(), 23.84) {
+	if !near(c1.Voltage(), 14.984) || !near(c1.Current(), 1.632) || !near(c1.Power(), 14.984*1.632) {
 		t.Errorf("c1 scaled = %v %v %v", c1.Voltage(), c1.Current(), c1.Power())
 	}
 	if !near(tel.Ports[PortC3].Voltage(), 5.0) {
@@ -309,5 +309,17 @@ func TestUnknownMessageTypeIsPreserved(t *testing.T) {
 	msg, err := DecodeMessage(f)
 	if err != nil || msg.Kind != MessageUnknown || !reflect.DeepEqual(*msg.Frame, f) {
 		t.Errorf("DecodeMessage = %+v, %v", msg, err)
+	}
+}
+
+// #4: Xiaomi HyperCharge, firmware reporting 100.0 W at 9.61 V x 2.51 A.
+func TestPowerIsVoltageTimesCurrentNotTheFirmwareRating(t *testing.T) {
+	xiaomi := PortReading{Status: 1, Millivolts: 9610, Milliamps: 2510, Centiwatts: 10000}
+	if !near(xiaomi.Power(), 9.61*2.51) {
+		t.Errorf("xiaomi power = %v, want %v", xiaomi.Power(), 9.61*2.51)
+	}
+	noCurrent := PortReading{Status: 1, Millivolts: 5000, Centiwatts: 50}
+	if !near(noCurrent.Power(), 0.5) {
+		t.Errorf("no-current power = %v, want the firmware's 0.5", noCurrent.Power())
 	}
 }

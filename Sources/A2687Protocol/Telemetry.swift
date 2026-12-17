@@ -269,7 +269,9 @@ public struct PortTelemetry: Sendable, Equatable {
     public var statusCode: UInt8
     public var voltage: Double   // V
     public var current: Double   // A
-    public var power: Double     // W
+    /// W, from `voltage × current`. The firmware's own power field is not
+    /// always a measurement — see `TelemetryDecoder.decodePort`.
+    public var power: Double
     public var cable: CableCapability?
     public var chargingProfile: ChargingProfile?
     /// Full `AC`/`AD`/`AE` struct this port's `cable`/`chargingProfile` came from.
@@ -582,12 +584,18 @@ public enum TelemetryDecoder {
     /// wrapped in typed value `0x04`.
     static func decodePort(_ port: A2687.Port, from value: TypedValue?) -> PortTelemetry? {
         guard case .bytes(let p)? = value, p.count >= 7 else { return nil }
+        let voltage = Double(UInt16(p[1]) | UInt16(p[2]) << 8) / 1000.0
+        let current = Double(UInt16(p[3]) | UInt16(p[4]) << 8) / 1000.0
+        let reported = Double(UInt16(p[5]) | UInt16(p[6]) << 8) / 100.0
         return PortTelemetry(
             port: port,
             statusCode: p[0],
-            voltage: Double(UInt16(p[1]) | UInt16(p[2]) << 8) / 1000.0,
-            current: Double(UInt16(p[3]) | UInt16(p[4]) << 8) / 1000.0,
-            power: Double(UInt16(p[5]) | UInt16(p[6]) << 8) / 100.0,
+            voltage: voltage,
+            current: current,
+            // The cW field is not always a measurement: with Xiaomi HyperCharge
+            // it carries the negotiated rating (#4: 100.0 W next to 9.61 V ×
+            // 2.51 A on a 60 W cable). Kept only when a reading is missing.
+            power: voltage > 0 && current > 0 ? voltage * current : reported,
             extraBytes: Array(p.dropFirst(7))
         )
     }
