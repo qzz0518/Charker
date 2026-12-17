@@ -623,6 +623,7 @@
 "传到一半中断了。" = "The transfer broke off part way through.";
 "充电器中途报错，停下了。" = "The charger reported an error part way through and it stopped.";
 "先去看一眼充电器的屏幕：如果它已经换了，就不用再管。" = "Look at the charger's display first: if it already changed, there is nothing left to do.";
+"充电器的屏幕没换过来。" = "The charger's display did not change.";
 "又试了一次，充电器的屏幕还是没换过来。" = "It was tried once more and the charger's display still has not changed.";
 "这张图没能转成充电器要的画面。" = "This picture could not be turned into the image the charger takes.";
 "这个屏保只剩下模型贴图，没有原图，重新导入一次就能推。" = "Only the model texture is left for this screen. Import the picture again and it can be pushed.";

@@ -157,10 +157,13 @@ struct CoverSyncSection: View {
                 }
 
                 HStack(spacing: Space.s) {
-                    // Already pushed from this Mac: pointing the screen back at
-                    // it is one frame and spends no slot, so that comes first
-                    // and pushing again becomes the secondary choice.
-                    if let slot = artwork?.id, model.coverPushedReferences[slot] != nil {
+                    // Already pushed from this Mac to this charger, and not
+                    // re-cropped since: pointing the screen back at it is one
+                    // frame and spends no slot, so that comes first and pushing
+                    // again becomes the secondary choice.
+                    if let slot = artwork?.id,
+                       let reference = model.pushedCoverReference(slot: slot),
+                       reference.hash == preview?.hash {
                         Button("在充电器上显示") { model.showPushedCover(slot: slot) }
                             .buttonStyle(CharkerActionButtonStyle(emphasis: .primary))
                             .disabled(model.coverPushBlocker != nil)
@@ -558,6 +561,7 @@ struct CoverSyncSection: View {
         let floor = schedule.minimumDuration(with: CoverTransferSession.Options())
         return DeviceCoverPreview(
             image: NSImage(data: Data(jpeg)),
+            hash: CoverTransfer.crc32(jpeg),
             minimumSeconds: max(1, Int(floor.components.seconds))
         )
     }
@@ -566,6 +570,9 @@ struct CoverSyncSection: View {
 /// What the panel is about to be handed, decoded back for display.
 struct DeviceCoverPreview {
     let image: NSImage?
+    /// CRC-32 of the JPEG, to tell whether the remembered push is still this
+    /// picture or the crop has changed since.
+    let hash: UInt32
     /// Deliberate pauses only — see ``CoverTransferSchedule/minimumDuration(with:)``.
     /// Never shown as a number: ``CoverSyncSection`` buckets it into words,
     /// because the round trips it omits are worth about three times as much
