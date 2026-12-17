@@ -258,6 +258,9 @@ func (a *App) handleSnapshot(s Snapshot) {
 	if s.Phase == PhasePolling && old.Phase != PhasePolling && s.Device != nil {
 		a.recordConnection(*s.Device)
 	}
+	if s.Reading != nil && s.Device != nil && !s.Device.Mock {
+		a.checkChargeDone(*s.Reading, s.Device.ID)
+	}
 
 	lostID := ""
 	if old.Device != nil && old.Device.Connected && (s.Device == nil || !s.Device.Connected) {

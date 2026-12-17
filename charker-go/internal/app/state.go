@@ -64,6 +64,7 @@ func (a *App) buildStateLocked(nowMs int64) AppState {
 	}
 	st.Devices = a.devicesStateLocked(snap)
 	st.Home = a.homeStateLocked()
+	st.ChargeDone = a.chargeDoneStateLocked()
 	if cs := a.cloudSnap; cs != nil && a.activeProductLocked() == product.ProductA2345 {
 		a.applyCloudLocked(&st, cs)
 	}

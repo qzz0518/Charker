@@ -34,7 +34,7 @@ The 160W connects directly over Bluetooth; the 250W connects through your Anker 
   - 160W: port on/off and countdowns; display language, brightness, auto-lock, and orientation; fixed allocation; custom charging mode.
   - 250W: port on/off, countdowns, and schedules; charging modes and priority ports; custom charging modes; display, clock screensaver, and themes; Labs switches.
 - **Apple Home**: add each port to the Home app to see its power (iOS 27) and switch it.
-- **Charge complete alert** (Mac): a notification once a port stays below a set power for a while, optionally also posted to your own URL (ServerChan, for one).
+- **Charge complete alert**: a notification once a port stays below a set power for a while, optionally also posted to your own URL (ServerChan, for one).
 - **Simulated charger**: try the interface without a charger; simulated data stays out of your real history.
 - **Chinese and English**, with in-app updates.
 

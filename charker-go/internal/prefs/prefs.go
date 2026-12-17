@@ -76,6 +76,14 @@ type Preferences struct {
 	ModelScreenStyle      string      `json:"modelScreenStyle"`
 	ModelScreenCustomSlot int         `json:"modelScreenCustomSlot"`
 	PortNicknames         []string    `json:"portNicknames"`
+
+	// Charge complete alert (#6): a notification once a port has stayed under
+	// ChargeDoneWatts for ChargeDoneMinutes after charging above it, also
+	// POSTed to ChargeDoneWebhookURL when that is set.
+	ChargeDoneAlertEnabled bool   `json:"chargeDoneAlertEnabled"`
+	ChargeDoneWatts        int    `json:"chargeDoneWatts"`
+	ChargeDoneMinutes      int    `json:"chargeDoneMinutes"`
+	ChargeDoneWebhookURL   string `json:"chargeDoneWebhookURL"`
 }
 
 // DefaultPreferences returns the defaults of a fresh install.
@@ -91,6 +99,8 @@ func DefaultPreferences() Preferences {
 		EnergyCurrencyCode:   "CNY",
 		ModelScreenStyle:     "ankerPrime",
 		PortNicknames:        make([]string, PortCount),
+		ChargeDoneWatts:      1,
+		ChargeDoneMinutes:    1,
 	}
 }
 
@@ -150,6 +160,9 @@ func Normalize(p Preferences) Preferences {
 	if p.PollSeconds < 3 || p.PollSeconds > 30 {
 		p.PollSeconds = def.PollSeconds
 	}
+	p.ChargeDoneWatts = min(max(p.ChargeDoneWatts, 1), 10)
+	p.ChargeDoneMinutes = min(max(p.ChargeDoneMinutes, 1), 10)
+	p.ChargeDoneWebhookURL = strings.TrimSpace(p.ChargeDoneWebhookURL)
 	if p.OwnerUserID != "" && !isLowerHex(p.OwnerUserID, 40) {
 		p.OwnerUserID = ""
 	}

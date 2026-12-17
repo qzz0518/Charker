@@ -186,6 +186,9 @@ func (a *App) cloudPump(ctx context.Context, ch <-chan cloudsession.Snapshot) {
 			a.mu.Lock()
 			a.cloudSnap = &s
 			a.mu.Unlock()
+			if s.Reading != nil && s.Device != nil && !s.IsDemo {
+				a.checkChargeDone(*s.Reading, s.Device.Serial)
+			}
 			pending = true
 			if phase := string(s.Stage); phase != lastPhase {
 				if s.Phase == PhaseFailed {

@@ -4,6 +4,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -27,6 +28,11 @@ func (a *App) StartUI() {
 
 	mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) {
 		a.SetQuitting()
+	})
+	mygo.App.OnNotificationClick(func(id string) {
+		if strings.HasPrefix(id, chargeDoneIDPrefix) {
+			a.showMainWindow()
+		}
 	})
 	mygo.App.OnSecondInstance(func(args []string, workingDir string) {
 		log.Printf("app: second instance args=%q dir=%q", args, workingDir)
