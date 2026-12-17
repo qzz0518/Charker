@@ -550,6 +550,10 @@
 "这张屏保没有原图" = "This screen has no original picture";
 "重新导入一次就能推。" = "Import the picture again to push it.";
 "推送到充电器…" = "Push to Charger…";
+"在充电器上显示" = "Show on Charger";
+"重新推送…" = "Push Again…";
+"充电器里已经没有这张了" = "This picture is no longer in the charger";
+"机内只放得下 4 张，后推的图把它挤掉了。再推一次会再占一个位置。" = "The charger holds only 4 pictures, and a later push evicted this one. Pushing it again takes another slot.";
 "这一步撤不回来" = "This cannot be undone";
 "机内固定 4 个位置。推第 5 张会挤掉其中一张，具体哪一张不确定——别人的机器上观测到过两次，这台没验过。" = "The charger holds exactly 4 slots. Pushing a fifth picture evicts one of them, and which one is not known — it was observed twice on someone else's unit and has never been verified on this one.";
 "我知道推上去的图删不掉" = "I understand a pushed picture cannot be deleted";

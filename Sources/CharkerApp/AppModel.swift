@@ -81,6 +81,15 @@ final class AppModel: ObservableObject {
     /// change the vignette — so the one edit that really does cost a slot was
     /// exactly the edit that got no warning.
     @Published private(set) var coverSyncedSlots: Set<Int> = AppModel.loadCoverSyncedSlots()
+    /// The id and hash each slot's last complete push went out under, so the
+    /// charger can be pointed back at that picture with one `0x021F` instead of
+    /// a second push that spends another of the four device slots (#7).
+    ///
+    /// Only the pixels this Mac sent are here. Pictures the official app pushed
+    /// carry cloud ids that only Anker's server lists, and a 160W sign-in keeps
+    /// no token to ask it with.
+    @Published private(set) var coverPushedReferences: [Int: CoverImageReference] =
+        AppModel.loadCoverPushedReferences()
     @Published var selectedSection: Section = .dashboard {
         didSet {
             guard selectedSection != oldValue else { return }
@@ -2640,6 +2649,84 @@ final class AppModel: ObservableObject {
         )
     }
 
+    /// Points the charger's screen back at a picture this Mac pushed earlier.
+    ///
+    /// One `0x021F`, no pixels: nothing is written and no slot is spent, so
+    /// like ``retryCoverSelection()`` it needs no irreversibility gate. The
+    /// four slots are shared with the official app and a fifth push evicts one,
+    /// so the picture may be gone; the `0xE1` read-back is what tells.
+    func showPushedCover(slot: Int) {
+        guard !coverPush.isRunning,
+              let reference = coverPushedReferences[slot],
+              let session,
+              coverPushBlocker == nil else { return }
+        lastCoverReference = reference
+        coverPush = CoverPushState(
+            phase: .running(CoverTransferProgress(stage: .selecting)),
+            slot: slot
+        )
+        coverPushTask = Task { [weak self] in
+            do {
+                let reported = try await session.selectCover(reference)
+                self?.noteShownCover(reported, reference: reference, slot: slot)
+            } catch {
+                self?.failShownCover(error, slot: slot)
+            }
+        }
+    }
+
+    private func noteShownCover(_ reported: UInt16?, reference: CoverImageReference, slot: Int) {
+        guard let reported, reported != reference.reportedID else {
+            // A match, or nothing read back: the same two outcomes as a
+            // re-selection after a push, and the same cards.
+            noteCoverSelection(reported, expected: reference.reportedID, slot: slot)
+            return
+        }
+        // Read back, and it is another picture. That is how a picture that is
+        // no longer in the charger answers — the way residency was probed on a
+        // real 160W — so the id is no use any more.
+        forgetCoverPushed(slot: slot)
+        failCoverPush(
+            CoverPushFailure(
+                remedy: .noLongerInCharger,
+                detail: nil,
+                suggestsCloudID: false,
+                pixelsMayHaveLanded: false,
+                diagnostic: "show: 0xE1 reported \(reported), expected \(reference.reportedID)"
+            ),
+            slot: slot
+        )
+    }
+
+    private func failShownCover(_ error: Error, slot: Int) {
+        let transfer = error as? CoverTransferError
+        if let transfer, case .selectRejected = transfer {
+            // `0x021F` for an id with no pixels behind it is refused outright.
+            forgetCoverPushed(slot: slot)
+            failCoverPush(
+                CoverPushFailure(
+                    remedy: .noLongerInCharger,
+                    detail: nil,
+                    suggestsCloudID: false,
+                    pixelsMayHaveLanded: false,
+                    diagnostic: "show: " + transfer.diagnostic
+                ),
+                slot: slot
+            )
+            return
+        }
+        failCoverPush(
+            CoverPushFailure(
+                remedy: .nothingWritten,
+                detail: transfer.flatMap(Self.coverFailureDetail) ?? Self.describe(error),
+                suggestsCloudID: false,
+                pixelsMayHaveLanded: false,
+                diagnostic: "show: " + (transfer?.diagnostic ?? "\(error)")
+            ),
+            slot: slot
+        )
+    }
+
     /// Mints the picture id a locally pushed cover is filed under.
     ///
     /// On Anker's own path the cloud allocates this. On the placeholder path
@@ -2696,6 +2783,7 @@ final class AppModel: ObservableObject {
         coverPushTask = nil
         coverPush = CoverPushState(phase: .done(outcome), slot: slot)
         noteCoverResident(slot: slot)
+        if let lastCoverReference { noteCoverPushed(lastCoverReference, slot: slot) }
         // The result card says what happened; this says how we know. The `0xE1`
         // pair is the only thing that separates 「屏幕真的换了」 from 「固件应答了而
         // 已」, so it cannot simply be dropped when it comes off the card — it
@@ -2779,8 +2867,45 @@ final class AppModel: ObservableObject {
     /// nothing inside the charger; it only stops Charker attributing a push
     /// history to whatever picture lands in the slot next.
     private func forgetCoverResident(slot: Int) {
+        forgetCoverPushed(slot: slot)
         guard coverSyncedSlots.remove(slot) != nil else { return }
         persistCoverSyncedSlots()
+    }
+
+    private func noteCoverPushed(_ reference: CoverImageReference, slot: Int) {
+        guard coverPushedReferences[slot] != reference else { return }
+        coverPushedReferences[slot] = reference
+        persistCoverPushedReferences()
+    }
+
+    private func forgetCoverPushed(slot: Int) {
+        guard coverPushedReferences.removeValue(forKey: slot) != nil else { return }
+        persistCoverPushedReferences()
+    }
+
+    /// `{"0": [pictureID, hash]}` — only the placeholder url key is ever pushed
+    /// from here, so the pair is the whole reference.
+    private static let coverPushedReferencesKey = "coverPushedReferences"
+
+    private func persistCoverPushedReferences() {
+        let stored = Dictionary(uniqueKeysWithValues: coverPushedReferences.map {
+            (String($0.key), [Int($0.value.pictureID), Int($0.value.hash)])
+        })
+        UserDefaults.standard.set(stored, forKey: Self.coverPushedReferencesKey)
+    }
+
+    private static func loadCoverPushedReferences() -> [Int: CoverImageReference] {
+        let stored = UserDefaults.standard.dictionary(forKey: coverPushedReferencesKey) ?? [:]
+        var references: [Int: CoverImageReference] = [:]
+        for (key, value) in stored {
+            guard let slot = Int(key),
+                  (0..<ModelScreenArtworkStore.maximumCustomImages).contains(slot),
+                  let pair = value as? [Int], pair.count == 2,
+                  let pictureID = UInt32(exactly: pair[0]),
+                  let hash = UInt32(exactly: pair[1]) else { continue }
+            references[slot] = CoverImageReference(pictureID: pictureID, hash: hash)
+        }
+        return references
     }
 
     private func persistCoverSyncedSlots() {
@@ -4340,6 +4465,9 @@ struct CoverPushFailure: Equatable {
         /// else. The pixels are in; only the one-frame selection did not take,
         /// and that can be re-sent on its own.
         case selectionDidNotTake
+        /// Pointing the screen back at a picture this Mac pushed earlier read
+        /// back another picture: a later push evicted it. Nothing was written.
+        case noLongerInCharger
     }
 
     var remedy: Remedy
@@ -4375,6 +4503,7 @@ extension CoverPushFailure.Remedy {
         // it is the same either way, so the heading must not be the line that
         // claims more than the read did.
         case .selectionDidNotTake: return L10n.text("图传过去了，没看到屏幕换过来")
+        case .noLongerInCharger: return L10n.text("充电器里已经没有这张了")
         }
     }
 
@@ -4392,6 +4521,8 @@ extension CoverPushFailure.Remedy {
             return L10n.text("写进去的是一张不完整的图，充电器不会显示它，也删不掉。再推一次是从头完整传一遍，会再占一个位置。")
         case .selectionDidNotTake:
             return L10n.text("图已经在充电器里了，只差「显示这张」这一步，可以单独再试一次。")
+        case .noLongerInCharger:
+            return L10n.text("机内只放得下 4 张，后推的图把它挤掉了。再推一次会再占一个位置。")
         }
     }
 
@@ -4405,6 +4536,7 @@ extension CoverPushFailure.Remedy {
         case .interrupted: return L10n.text("屏保没推完，已经写进去的部分留在充电器里")
         case .lostSlices: return L10n.text("屏保没有传完整，充电器不会显示它")
         case .selectionDidNotTake: return L10n.text("图已经传进充电器，没看到屏幕换过来")
+        case .noLongerInCharger: return L10n.text("充电器里已经没有这张了")
         }
     }
 }

@@ -157,12 +157,27 @@ struct CoverSyncSection: View {
                 }
 
                 HStack(spacing: Space.s) {
-                    Button("推送到充电器…") {
-                        acknowledged = false
-                        isConfirming = true
+                    // Already pushed from this Mac: pointing the screen back at
+                    // it is one frame and spends no slot, so that comes first
+                    // and pushing again becomes the secondary choice.
+                    if let slot = artwork?.id, model.coverPushedReferences[slot] != nil {
+                        Button("在充电器上显示") { model.showPushedCover(slot: slot) }
+                            .buttonStyle(CharkerActionButtonStyle(emphasis: .primary))
+                            .disabled(model.coverPushBlocker != nil)
+                        Button("重新推送…") {
+                            acknowledged = false
+                            isConfirming = true
+                        }
+                        .buttonStyle(CharkerActionButtonStyle())
+                        .disabled(model.coverPushBlocker != nil || preview == nil)
+                    } else {
+                        Button("推送到充电器…") {
+                            acknowledged = false
+                            isConfirming = true
+                        }
+                        .buttonStyle(CharkerActionButtonStyle(emphasis: .primary))
+                        .disabled(model.coverPushBlocker != nil || preview == nil)
                     }
-                    .buttonStyle(CharkerActionButtonStyle(emphasis: .primary))
-                    .disabled(model.coverPushBlocker != nil || preview == nil)
                     Spacer(minLength: 0)
                 }
             }

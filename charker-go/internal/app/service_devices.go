@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -150,7 +151,8 @@ type CoverPushView struct {
 }
 
 // CoverFailureView is CoverPushFailure. Remedy: nothingWritten, interrupted,
-// lostSlices, selectionDidNotTake. Detail is a Chinese source key.
+// lostSlices, selectionDidNotTake, noLongerInCharger. Detail is a Chinese
+// source key.
 type CoverFailureView struct {
 	Remedy              string `json:"remedy"`
 	Detail              string `json:"detail,omitempty"`
@@ -164,7 +166,11 @@ type ModelScreenView struct {
 	Revision    int           `json:"revision"`
 	Artworks    []ArtworkView `json:"artworks"`
 	SyncedSlots []int         `json:"syncedSlots"`
-	Error       string        `json:"error,omitempty"`
+	// PushedSlots are the screens whose last complete push this machine
+	// remembers the id of, so ShowPushedCover can point the charger back at
+	// them without a second push (#7).
+	PushedSlots []int  `json:"pushedSlots"`
+	Error       string `json:"error,omitempty"`
 }
 
 // ArtworkView is one saved custom screen.
@@ -216,6 +222,7 @@ type devicesModel struct {
 	revision  int
 	loaded    bool
 	synced    map[int]bool
+	pushed    map[int]a2687.CoverImageReference
 	libError  string
 	demoKnown bool
 	demo      bool
@@ -227,7 +234,7 @@ func (a *App) devices() *devicesModel {
 	if dm, ok := devicesModels.Load(a); ok {
 		return dm.(*devicesModel)
 	}
-	dm, _ := devicesModels.LoadOrStore(a, &devicesModel{cover: coverPush{phase: "idle"}, synced: map[int]bool{}})
+	dm, _ := devicesModels.LoadOrStore(a, &devicesModel{cover: coverPush{phase: "idle"}, synced: map[int]bool{}, pushed: map[int]a2687.CoverImageReference{}})
 	return dm.(*devicesModel)
 }
 
@@ -289,6 +296,7 @@ func (a *App) devicesStateLocked(snap Snapshot) DevicesState {
 			Revision:    dm.revision,
 			Artworks:    append([]ArtworkView{}, dm.library...),
 			SyncedSlots: []int{},
+			PushedSlots: []int{},
 			Error:       dm.libError,
 		},
 	}
@@ -296,6 +304,10 @@ func (a *App) devicesStateLocked(snap Snapshot) DevicesState {
 		st.ModelScreen.SyncedSlots = append(st.ModelScreen.SyncedSlots, slot)
 	}
 	sort.Ints(st.ModelScreen.SyncedSlots)
+	for slot := range dm.pushed {
+		st.ModelScreen.PushedSlots = append(st.ModelScreen.PushedSlots, slot)
+	}
+	sort.Ints(st.ModelScreen.PushedSlots)
 	if c := dm.setting; c != nil {
 		st.SettingChange = &SettingChangeView{Key: c.key, Value: c.value, Outcome: c.outcome, Reason: c.reason}
 	}
@@ -710,6 +722,17 @@ func (a *App) loadModelScreenLocked(dm *devicesModel) {
 			}
 		}
 	}
+	dm.pushed = map[int]a2687.CoverImageReference{}
+	if data, err := os.ReadFile(filepath.Join(base, "pushed.json")); err == nil {
+		var stored map[string][2]uint32
+		if json.Unmarshal(data, &stored) == nil {
+			for key, pair := range stored {
+				if s, err := strconv.Atoi(key); err == nil && s >= 0 && s < maximumCustomScreens {
+					dm.pushed[s] = a2687.NewCoverImageReference(pair[0], pair[1])
+				}
+			}
+		}
+	}
 }
 
 func scanLibrary(base string) []ArtworkView {
@@ -735,6 +758,28 @@ func scanLibrary(base string) []ArtworkView {
 		out = append(out, item)
 	}
 	return out
+}
+
+// persistPushedLocked writes {"0": [pictureID, hash]}. Only the placeholder
+// url key is ever pushed from here, so the pair is the whole reference.
+func (dm *devicesModel) persistPushedLocked(base string) {
+	stored := map[string][2]uint32{}
+	for s, ref := range dm.pushed {
+		stored[strconv.Itoa(s)] = [2]uint32{ref.PictureID, ref.Hash}
+	}
+	data, _ := json.Marshal(stored)
+	_ = os.MkdirAll(base, 0o755)
+	if err := os.WriteFile(filepath.Join(base, "pushed.json"), data, 0o644); err != nil {
+		log.Printf("devices: saving pushed covers: %v", err)
+	}
+}
+
+func (dm *devicesModel) forgetPushedLocked(base string, slot int) {
+	if _, ok := dm.pushed[slot]; !ok {
+		return
+	}
+	delete(dm.pushed, slot)
+	dm.persistPushedLocked(base)
 }
 
 func (dm *devicesModel) persistSyncedLocked(base string) {
@@ -923,6 +968,7 @@ func (s *Charker) RemoveModelScreenArtwork(id int) (any, error) {
 		delete(dm.synced, id)
 		dm.persistSyncedLocked(base)
 	}
+	dm.forgetPushedLocked(base, id)
 	dm.revision++
 	dm.libError = ""
 	dm.mu.Unlock()
@@ -1039,6 +1085,12 @@ func (s *Charker) PushCover(slot int, acknowledged bool) (any, error) {
 		dm.cover = coverPush{phase: "done", slot: &slotCopy, verification: verification}
 		dm.cancel = nil
 		a.noteResidentLocked(dm, slotCopy)
+		if dm.pushed[slotCopy] != ref {
+			dm.pushed[slotCopy] = ref
+			if base, err := a.modelScreenDir(); err == nil {
+				dm.persistPushedLocked(base)
+			}
+		}
 		dm.mu.Unlock()
 		a.publishNow()
 		if verification == "witnessed" {
@@ -1249,6 +1301,76 @@ func (s *Charker) RetryCoverSelection() (any, error) {
 	return nil, nil
 }
 
+// ShowPushedCover points the charger's screen back at a picture this machine
+// pushed earlier: one 0x021F, no pixels, so no gate. The four slots are shared
+// with the official app and a fifth push evicts one; the 0xE1 read-back tells
+// whether the picture is still there.
+func (s *Charker) ShowPushedCover(slot int) (any, error) {
+	a := s.app
+	if b := a.coverPushBlocker(); b != "" {
+		return nil, devicesError{b}
+	}
+	dm := a.devices()
+	dm.mu.Lock()
+	ref, ok := dm.pushed[slot]
+	if dm.cover.phase == "running" || !ok {
+		dm.mu.Unlock()
+		return nil, nil
+	}
+	slotCopy := slot
+	dm.lastRef = &ref
+	dm.cover = coverPush{phase: "running", slot: &slotCopy, progress: &session.CoverProgress{Stage: session.CoverStageSelecting}}
+	dm.mu.Unlock()
+	a.publishNow()
+	go func() {
+		evicted := func(diagnostic string) {
+			log.Printf("devices: show cover: %s", diagnostic)
+			dm.mu.Lock()
+			if base, err := a.modelScreenDir(); err == nil {
+				dm.forgetPushedLocked(base, slotCopy)
+			}
+			dm.mu.Unlock()
+			a.failCover(&CoverFailureView{Remedy: "noLongerInCharger"}, &slotCopy)
+		}
+		reported, known, err := a.sess.SelectCover(ref)
+		if err != nil {
+			var ce *session.CoverTransferError
+			if errors.As(err, &ce) && ce.Kind == session.CoverSelectRejected {
+				// 0x021F for an id with no pixels behind it is refused outright.
+				evicted(ce.Diagnostic())
+				return
+			}
+			detail := describeError(err)
+			if ce != nil {
+				detail = coverFailureDetail(ce)
+			}
+			a.failCover(&CoverFailureView{Remedy: "nothingWritten", Detail: detail}, &slotCopy)
+			return
+		}
+		if !known {
+			dm.mu.Lock()
+			dm.cover = coverPush{phase: "failed", slot: &slotCopy, failure: &CoverFailureView{
+				Remedy: "selectionDidNotTake", Detail: "没能确认屏幕换了没有。去看一眼充电器：如果已经换了，就不用再管。", PixelsMayHaveLanded: true,
+			}}
+			dm.mu.Unlock()
+			a.publishNow()
+			return
+		}
+		if reported != ref.ReportedID() {
+			// Read back, and it is another picture: how a picture that is no
+			// longer in the charger answers.
+			evicted(fmt.Sprintf("0xE1 reported %d, expected %d", reported, ref.ReportedID()))
+			return
+		}
+		dm.mu.Lock()
+		dm.cover = coverPush{phase: "reselected", slot: &slotCopy}
+		dm.mu.Unlock()
+		a.publishNow()
+		a.toast("info", a.tr(textCoverReselected))
+	}()
+	return nil, nil
+}
+
 // ---- Go-side copy (toasts) ------------------------------------------------------------------
 
 var (
@@ -1269,6 +1391,8 @@ func remedyNotice(remedy string) translated {
 		return translated{"屏保没有传完整，充电器不会显示它", "The screen did not arrive complete, so the charger will not show it"}
 	case "selectionDidNotTake":
 		return translated{"图已经传进充电器，没看到屏幕换过来", "The picture is inside the charger; its display has not been seen to change"}
+	case "noLongerInCharger":
+		return translated{"充电器里已经没有这张了", "This picture is no longer in the charger"}
 	}
 	return translated{"屏保没能推上去，充电器里什么都没写进去", "The screen could not be pushed; nothing was written to the charger"}
 }

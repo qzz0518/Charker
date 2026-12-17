@@ -1774,6 +1774,7 @@ const REMEDY = {
     '写进去的是一张不完整的图，充电器不会显示它，也删不掉。再推一次是从头完整传一遍，会再占一个位置。',
   ],
   selectionDidNotTake: ['图传过去了，没看到屏幕换过来', '图已经在充电器里了，只差「显示这张」这一步，可以单独再试一次。'],
+  noLongerInCharger: ['充电器里已经没有这张了', '机内只放得下 4 张，后推的图把它挤掉了。再推一次会再占一个位置。'],
 };
 
 function stageLabel(stage) {
@@ -1931,6 +1932,7 @@ function CoverSyncSection({ state, artwork, images }) {
     />`;
   } else {
     const cover = images.get(artwork.id)?.cover;
+    const pushed = (state.devices?.modelScreen?.pushedSlots || []).includes(artwork.id);
     card = html`<div class="dv-stack dv-gap-s">
       <div class="dv-row dv-gap-m dv-top">
         <span class="dv-cover__preview" role="img" aria-label=${t('充电器屏幕预览 240 × 240')}>
@@ -1941,16 +1943,31 @@ function CoverSyncSection({ state, artwork, images }) {
       ${blocker
         ? html`<div class="dv-row dv-gap-xs t-micro c-tertiary"><${Icon} name="dv-lock" /><span class="para">${blocker}</span></div>`
         : null}
-      <div class="dv-row">
-        <${ActionButton}
-          emphasis="primary"
-          title=${t('推送到充电器…')}
-          disabled=${!!blocker || !artwork.coverBytes}
-          onClick=${() => {
-            setAck(false);
-            setConfirming(true);
-          }}
-        />
+      <div class="dv-row dv-gap-s">
+        ${pushed
+          ? html`<${ActionButton}
+                emphasis="primary"
+                title=${t('在充电器上显示')}
+                disabled=${!!blocker}
+                onClick=${() => run('ShowPushedCover', artwork.id)}
+              />
+              <${ActionButton}
+                title=${t('重新推送…')}
+                disabled=${!!blocker || !artwork.coverBytes}
+                onClick=${() => {
+                  setAck(false);
+                  setConfirming(true);
+                }}
+              />`
+          : html`<${ActionButton}
+              emphasis="primary"
+              title=${t('推送到充电器…')}
+              disabled=${!!blocker || !artwork.coverBytes}
+              onClick=${() => {
+                setAck(false);
+                setConfirming(true);
+              }}
+            />`}
       </div>
     </div>`;
   }
