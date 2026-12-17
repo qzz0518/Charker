@@ -404,7 +404,7 @@ private struct ChargeDoneSettings: View {
                             .foregroundStyle(Palette.dangerText)
                             .fixedSize(horizontal: false, vertical: true)
                     } else {
-                        Text("提醒会以 JSON POST 到这个网址，方糖、Bark 可以直接用。")
+                        Text("提醒会以 JSON POST 到这个网址，方糖的地址可以直接填。")
                             .font(Typo.caption)
                             .foregroundStyle(Palette.textTertiary)
                             .fixedSize(horizontal: false, vertical: true)

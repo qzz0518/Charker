@@ -1015,7 +1015,7 @@
 "推送网址（可选）" = "Push URL (optional)";
 "发送测试" = "Send Test";
 "只支持 http 或 https 网址" = "Only http and https URLs work";
-"提醒会以 JSON POST 到这个网址，方糖、Bark 可以直接用。" = "The alert is POSTed to this URL as JSON, which ServerChan and Bark take as is.";
+"提醒会以 JSON POST 到这个网址，方糖的地址可以直接填。" = "The alert is POSTed to this URL as JSON; a ServerChan address works as it is.";
 "%@ 充满了" = "%@ is charged";
 "%@（%@）充满了" = "%@ (%@) is charged";
 "测试：C1 充满了" = "Test: C1 is charged";

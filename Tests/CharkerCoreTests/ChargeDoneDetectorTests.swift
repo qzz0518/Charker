@@ -99,7 +99,7 @@ final class ChargeDoneDetectorTests: XCTestCase {
         XCTAssertNil(ChargeDoneWebhook.url(from: ""))
     }
 
-    func testWebhookBodyCarriesTheFieldsServerChanAndBarkRead() throws {
+    func testWebhookBodyCarriesTheFieldsServerChanReads() throws {
         let url = try XCTUnwrap(ChargeDoneWebhook.url(from: "https://example.com/hook"))
         let request = ChargeDoneWebhook.request(to: url, event: .init(
             title: "C1 充满了", device: "Anker Prime 160W", port: "C1",

@@ -81,8 +81,9 @@ public struct ChargeDoneDetector: Sendable, Equatable {
 
 /// The request a charge-done alert sends to the user's own URL.
 ///
-/// One JSON body that ServerChan (`title`/`desp`), Bark (`title`/`body`) and a
-/// home-made endpoint can all read as it is.
+/// One JSON body: ServerChan's own reference client POSTs `title`/`desp` as
+/// JSON to `sctapi.ftqq.com/<key>.send`, `body` is Bark's name for the text,
+/// and a home-made endpoint gets the readings too.
 public enum ChargeDoneWebhook {
     public struct Event: Sendable, Equatable {
         public var title: String
