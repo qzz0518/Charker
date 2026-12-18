@@ -194,7 +194,7 @@ specific language governing permissions and limitations under the License.
 
 | 组件 | 版本 | 许可证 |
 |---|---|---|
-| [egoist/mygo](https://github.com/egoist/mygo) | v0.7.1 | MIT |
+| [egoist/mygo](https://github.com/egoist/mygo) | v0.11.1 | MIT |
 | [tinygo.org/x/bluetooth](https://github.com/tinygo-org/bluetooth) | v0.16.1 预发布 | BSD-3-Clause |
 | saltosystems/winrt-go | 见 `go.mod` | MIT |
 | go-ole/go-ole | v1.2.6 | MIT |
