@@ -236,10 +236,35 @@ struct SliderRow: View {
 
 struct AdvancedView: View {
     @ObservedObject var model: AppModel
+    @State private var language = AppLanguage.selected()
+    @State private var confirmingReopen = false
 
     var body: some View {
         SettingsPage(title: "高级") {
-            SettingsGroup(title: "外观") {
+            SettingsGroup(title: "外观与语言") {
+                HStack {
+                    Text("语言").font(Typo.body)
+                    Spacer()
+                    CharkerSegmentedControl(
+                        label: "语言",
+                        selection: Binding(get: { language }, set: selectLanguage),
+                        // Each language under its own name, whichever one is showing.
+                        segments: [
+                            CharkerSegment("跟随系统", value: .system),
+                            CharkerSegment("简体中文", value: .simplifiedChinese),
+                            CharkerSegment("English", value: .english),
+                        ]
+                    )
+                    .frame(width: 270)
+                }
+                .alert("重新打开 Charker 后切换语言", isPresented: $confirmingReopen) {
+                    Button("重新打开") {
+                        model.reopensAfterQuit = true
+                        NSApp.terminate(nil)
+                    }
+                    .keyboardShortcut(.defaultAction)
+                    Button("稍后", role: .cancel) {}
+                }
                 HStack {
                     Text("窗口外观").font(Typo.body)
                     Spacer()
@@ -252,7 +277,7 @@ struct AdvancedView: View {
                             CharkerSegment("深色", value: "dark"),
                         ]
                     )
-                    .frame(width: 240)
+                    .frame(width: 270)
                 }
             }
 
@@ -327,6 +352,14 @@ struct AdvancedView: View {
 
         }
         .onAppear { model.refreshLoginItemStatus() }
+    }
+
+    private func selectLanguage(_ choice: AppLanguage) {
+        language = choice
+        choice.select()
+        let showing: AppLanguage = L10n.locale().language.languageCode == .chinese
+            ? .simplifiedChinese : .english
+        confirmingReopen = choice.resolved != showing
     }
 
     /// Only the one status the user has to act on. Every other value narrates

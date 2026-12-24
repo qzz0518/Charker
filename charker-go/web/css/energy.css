@@ -354,7 +354,7 @@
 }
 .energy__metric-picker {
   flex: none;
-  width: 180px;
+  width: 240px;
 }
 .energy__scale {
   flex: none;
@@ -454,12 +454,9 @@
   flex-wrap: wrap;
 }
 .energy__live-legend {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
-  column-gap: var(--s-s);
-  row-gap: var(--s-xs);
-  flex: 1 1 auto;
-  max-width: 240px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
 }
 .energy__legend-dot {
   display: inline-flex;

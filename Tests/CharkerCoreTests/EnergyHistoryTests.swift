@@ -316,7 +316,8 @@ final class EnergyHistoryTests: XCTestCase {
         let store = EnergyHistoryStore(url: url)
 
         var history = EnergyHistory()
-        let start = date(2026, 8, 27, 10, 0)
+        // Recent: loading folds sessions past the detail window into a count.
+        let start = Date().addingTimeInterval(-3_600)
         history.record(EnergyMeasurement(at: start, totalWatts: 60, perPortWatts: [60, 0, 0]), calendar: calendar)
         history.record(EnergyMeasurement(
             at: start.addingTimeInterval(60), totalWatts: 60, perPortWatts: [60, 0, 0]

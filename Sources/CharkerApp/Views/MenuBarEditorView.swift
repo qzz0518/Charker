@@ -90,17 +90,11 @@ struct MenuBarSettingsView: View {
                 title: "预设",
                 footnote: "应用预设会替换当前布局。"
             ) {
-                let rows = presetRows
-                VStack(alignment: .leading, spacing: Space.s) {
-                    ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
-                        HStack(spacing: Space.s) {
-                            ForEach(row, id: \.name) { preset in
-                                Button(preset.name) { apply(preset.items) }
-                                    .buttonStyle(CharkerActionButtonStyle())
-                                    .help(presetSample(preset.items))
-                            }
-                            Spacer(minLength: 0)
-                        }
+                ChipFlowLayout(spacing: Space.s) {
+                    ForEach(MenuBarConfig.presets, id: \.name) { preset in
+                        Button(preset.name) { apply(preset.items) }
+                            .buttonStyle(CharkerActionButtonStyle())
+                            .help(presetSample(preset.items))
                     }
                 }
             }
@@ -145,12 +139,6 @@ struct MenuBarSettingsView: View {
 
     private func setItems(_ new: [MenuBarItem]) {
         model.preferences.menuBarItems = new
-    }
-
-    private var presetRows: [[(name: String, items: [MenuBarItem])]] {
-        let presets = MenuBarConfig.presets
-        let half = (presets.count + 1) / 2
-        return [Array(presets.prefix(half)), Array(presets.dropFirst(half))]
     }
 
     /// Tooltip shows what the preset would say right now — pick by outcome.
@@ -606,7 +594,7 @@ private struct PaletteView: View {
             }
         }
         .padding(Space.s)
-        .frame(width: 240)
+        .frame(width: 270)
     }
 
     private func row(_ item: MenuBarItem) -> some View {

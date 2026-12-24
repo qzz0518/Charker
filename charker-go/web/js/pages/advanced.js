@@ -17,13 +17,27 @@ export default function AdvancedPage({ state }) {
   }, []);
 
   return html`<${SettingsPage} title=${t('高级')}>
-    <${SettingsGroup} title=${t('外观')}>
+    <${SettingsGroup} title=${t('外观与语言')}>
+      <div class="settings-row">
+        <span class="t-body c-primary">${t('语言')}</span>
+        <${Segmented}
+          label=${t('语言')}
+          value=${p.locale}
+          style=${{ width: '270px' }}
+          segments=${[
+            { title: t('跟随系统'), value: '' },
+            { title: '简体中文', value: 'zh' },
+            { title: 'English', value: 'en' },
+          ]}
+          onChange=${(locale) => setPrefs({ locale }).catch(() => {})}
+        />
+      </div>
       <div class="settings-row">
         <span class="t-body c-primary">${t('窗口外观')}</span>
         <${Segmented}
           label=${t('窗口外观')}
           value=${p.appearance}
-          style=${{ width: '240px' }}
+          style=${{ width: '270px' }}
           segments=${[
             { title: t('跟随系统'), value: 'system' },
             { title: t('浅色'), value: 'light' },

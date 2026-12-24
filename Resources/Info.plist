@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleDevelopmentRegion</key>
-	<string>zh-Hans</string>
+	<string>en</string>
 	<key>CFBundleExecutable</key>
 	<string>Charker</string>
 	<key>CFBundleIconFile</key>
@@ -23,16 +23,16 @@
 	<key>LSMinimumSystemVersion</key>
 	<string>14.0</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>Charker 通过低功耗蓝牙连接 Anker Prime 充电器，读取充电数据和调整设备设置。</string>
+	<string>Charker uses Bluetooth Low Energy to connect to your Anker Prime charger, read charging data, and adjust device settings.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Charker 通过本地网络把充电器的端口接入 Apple 家庭。</string>
+	<string>Charker uses the local network to add your charger’s ports to Apple Home.</string>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_matter._tcp</string>
 		<string>_matterc._udp</string>
 	</array>
 	<key>NSHumanReadableCopyright</key>
-	<string>独立项目，与 Anker 无关联、未获其背书。</string>
+	<string>Independent project. Not affiliated with or endorsed by Anker.</string>
 	<key>SUEnableInstallerLauncherService</key>
 	<true/>
 	<key>SUFeedURL</key>

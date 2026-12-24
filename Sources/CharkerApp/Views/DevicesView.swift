@@ -720,7 +720,8 @@ struct DevicesView: View {
             Text(L10n.text("屏幕亮度"))
                 .font(Typo.body)
                 .foregroundStyle(Palette.textSecondary)
-                .frame(width: 76, alignment: .leading)
+                .fixedSize()
+                .frame(minWidth: 76, alignment: .leading)
             // No `step`: AppKit draws a tick mark per step, and rebuilding 76
             // tick rects cost ~200 ms every time this page appeared.
             // `brightnessPercent` rounds the continuous value instead.

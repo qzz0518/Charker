@@ -444,7 +444,7 @@ struct EnergyHistoryView: View {
             selection: $range,
             segments: HistoryRange.allCases.map { CharkerSegment($0.title, value: $0) }
         )
-        .frame(maxWidth: 430)
+        .frame(maxWidth: 460)
     }
 
     private func summaryCard(_ digest: HistoryDigest) -> some View {
@@ -886,7 +886,7 @@ struct EnergyHistoryView: View {
             selection: $chartMetric,
             segments: HistoryChartMetric.allCases.map { CharkerSegment($0.title, value: $0) }
         )
-        .frame(width: 180)
+        .frame(width: 240)
     }
 
     /// `.equatable()` is the point of the extraction, as with the overview's
@@ -937,11 +937,7 @@ struct EnergyHistoryView: View {
     }
 
     private var liveChartLegend: some View {
-        LazyVGrid(
-            columns: [GridItem(.adaptive(minimum: 48), spacing: Space.s)],
-            alignment: .leading,
-            spacing: Space.xs
-        ) {
+        ChipFlowLayout(spacing: Space.m) {
             chartLegendDot("总输出", color: Palette.accent, solid: true)
             ForEach(activePorts) { port in
                 chartLegendDot(
@@ -951,7 +947,6 @@ struct EnergyHistoryView: View {
                 )
             }
         }
-        .frame(maxWidth: activePorts.count > 3 ? 360 : 240, alignment: .leading)
     }
 
     @ViewBuilder
@@ -1861,7 +1856,7 @@ struct EnergyHistoryView: View {
             )
         case .day:
             return date.formatted(
-                .dateTime.hour(.twoDigits(amPM: .omitted)).locale(L10n.locale())
+                .dateTime.hour(.twoDigits(amPM: .abbreviated)).locale(L10n.locale())
             )
         case .week:
             return date.formatted(

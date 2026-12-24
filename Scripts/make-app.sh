@@ -151,6 +151,9 @@ for LPROJ in "$ROOT/Resources/Localizations"/*.lproj; do
 	ditto "$LPROJ" "$APP/Contents/Resources/$(basename "$LPROJ")"
 done
 shopt -u nullglob
+# macOS never offers Simplified Chinese to a Mac set to Traditional Chinese; it
+# would fall through to English.
+ln -s zh-Hans.lproj "$APP/Contents/Resources/zh-Hant.lproj"
 
 if [ -f "$ROOT/Resources/AppIcon.icns" ]; then
 	cp "$ROOT/Resources/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"

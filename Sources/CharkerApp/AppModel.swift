@@ -130,6 +130,8 @@ final class AppModel: ObservableObject {
     var openMainWindowAction: (() -> Void)?
     /// Set by AppDelegate: sizes a freshly opened main window.
     var mainWindowDidOpen: ((NSWindow) -> Void)?
+    /// Set before terminating to have the app open itself again.
+    var reopensAfterQuit = false
 
     enum Section: String, CaseIterable, Identifiable, Hashable {
         case dashboard, energy, devices, menuBar, appleHome, advanced, about

@@ -948,7 +948,7 @@ function TrendCard({ state, range, metric, setMetric, digest, contentRevision, m
   if (range === 'session') {
     const sample = (selected != null && nearestSample(history, selected)) || history[history.length - 1];
     inspector = html`<div class="energy__inspector-live">
-      <div class="energy__live-legend" style=${{ maxWidth: digest.ports.length > 3 ? '360px' : '240px' }}>
+      <div class="energy__live-legend">
         ${legendDot('总输出', 'var(--c-accent)', true)} ${digest.ports.map((p) => legendDot(p.label, portColor(p.slot), false))}
       </div>
       ${sample

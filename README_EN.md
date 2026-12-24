@@ -56,10 +56,10 @@ installer is not code-signed yet; if SmartScreen stops it, choose **More info â€
 
 **160W (Bluetooth)**: fully quit the Anker app on your phone first (the 160W takes one connection at a time
 and may not show up while another device is connected), then choose the charger under
-**Devices & Connection** and enter your Anker account ID if prompted.
+**Devices** and enter your Anker account ID if prompted.
 
 **250W (Wi-Fi)**: bind the charger and set up Wi-Fi in the Anker app first, then sign in with the same
-Anker account under **Devices & Connection**. Choose JP for a Japanese account; mainland China accounts
+Anker account under **Devices**. Choose JP for a Japanese account; mainland China accounts
 sign in with an SMS code.
 
 On either charger, turn on **Allow Port Switching** in **Advanced** before controlling ports.

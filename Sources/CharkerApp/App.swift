@@ -164,9 +164,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         // The charger accepts one client and stops advertising while held, so a
         // second copy of Charker would make the charger invisible to both.
+        // The copy this one replaces has already let go of it.
+        let replaced = pid_t(UserDefaults.standard.integer(forKey: Self.replacedProcessKey))
+        UserDefaults.standard.removeObject(forKey: Self.replacedProcessKey)
         let others = NSRunningApplication.runningApplications(
             withBundleIdentifier: Bundle.main.bundleIdentifier ?? ""
-        ).filter { $0 != .current }
+        ).filter { $0 != .current && $0.processIdentifier != replaced }
         if !others.isEmpty {
             others.first?.activate()
             NSApp.terminate(nil)
@@ -277,9 +280,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         Task { @MainActor in
             await model.shutdown()
+            if model.reopensAfterQuit { await openReplacement() }
             NSApp.reply(toApplicationShouldTerminate: true)
         }
         return .terminateLater
+    }
+
+    private static let replacedProcessKey = "replacedProcess"
+
+    private func openReplacement() async {
+        UserDefaults.standard.set(
+            Int(ProcessInfo.processInfo.processIdentifier), forKey: Self.replacedProcessKey
+        )
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.createsNewApplicationInstance = true
+        _ = try? await NSWorkspace.shared.openApplication(
+            at: Bundle.main.bundleURL, configuration: configuration
+        )
     }
 
     /// DO NOT REMOVE. With a `Window` scene and an AppKit `NSStatusItem` — and no

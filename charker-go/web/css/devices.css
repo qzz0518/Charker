@@ -290,7 +290,8 @@
 }
 .dv-brightness__label {
   flex: none;
-  width: 76px;
+  min-width: 76px;
+  white-space: nowrap;
 }
 .dv-brightness__slider {
   flex: 1 1 0;

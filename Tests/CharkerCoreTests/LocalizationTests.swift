@@ -60,6 +60,32 @@ final class LocalizationTests: XCTestCase {
         XCTAssertEqual(L10n.text("未启动", bundle: english), "未启动")
     }
 
+    /// #8: with Chinese here, a Mac set to neither language showed Chinese.
+    func testMacsWithNeitherLanguageFallBackToEnglish() throws {
+        let data = try Data(contentsOf: packageRoot.appendingPathComponent("Resources/Info.plist"))
+        let info = try PropertyListSerialization.propertyList(from: data, options: [], format: nil)
+        XCTAssertEqual((info as? [String: Any])?["CFBundleDevelopmentRegion"] as? String, "en")
+
+        XCTAssertEqual(AppLanguage.shown(for: ["de-DE", "tr-TR"]), .english)
+        XCTAssertEqual(AppLanguage.shown(for: []), .english)
+        XCTAssertEqual(AppLanguage.shown(for: ["fr-FR", "zh-Hans-CN", "en-US"]), .simplifiedChinese)
+        XCTAssertEqual(AppLanguage.shown(for: ["zh-Hant-TW"]), .simplifiedChinese)
+        XCTAssertEqual(AppLanguage.shown(for: ["en-US", "zh-Hans-CN"]), .english)
+    }
+
+    func testLanguageChoiceIsStoredForTheAppAlone() {
+        let application = "dev.charker.tests.\(UUID().uuidString)" as CFString
+        XCTAssertEqual(AppLanguage.selected(in: application), .system)
+        for choice in [AppLanguage.english, .simplifiedChinese, .system] {
+            choice.select(in: application)
+            XCTAssertEqual(AppLanguage.selected(in: application), choice)
+        }
+        // As System Settings writes it, region included.
+        CFPreferencesSetAppValue("AppleLanguages" as CFString, ["en-DE", "de-DE"] as CFArray, application)
+        XCTAssertEqual(AppLanguage.selected(in: application), .english)
+        AppLanguage.system.select(in: application)
+    }
+
     func testEnglishCoreLookupAndFormatting() throws {
         let english = try bundle(localization: "en")
         XCTAssertTrue(L10n.locale(for: english).identifier.hasPrefix("en"))

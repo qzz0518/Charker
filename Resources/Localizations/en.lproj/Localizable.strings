@@ -1,7 +1,7 @@
 /* App shell and common actions */
 "总览" = "Overview";
 "能耗记录" = "Energy";
-"设备与连接" = "Devices & Connection";
+"设备与连接" = "Devices";
 "菜单栏" = "Menu Bar";
 "高级" = "Advanced";
 "关于" = "About";
@@ -9,7 +9,7 @@
 "设备" = "Device";
 "重新连接充电器" = "Reconnect Charger";
 "重新扫描附近设备" = "Scan Nearby Devices";
-"打开「设备与连接」" = "Open Devices & Connection";
+"打开「设备与连接」" = "Open Devices";
 "关注 @zerah_eth" = "Follow @zerah_eth";
 "演示模式" = "Demo Mode";
 "Charker %@" = "Charker %@";
@@ -121,7 +121,7 @@
 "实时总输出" = "Live Total Output";
 "%d / %d 端口在充电 · %d W 上限" = "%d / %d ports charging · %d W max";
 "%d / %d 端口在充电 · %d 口已连接未充电 · %d W 上限" = "%d / %d ports charging · %d connected but idle · %d W max";
-"端口" = "Port";
+"端口" = "Ports";
 "已选 C%d" = "C%d Selected";
 "点击端口查看单口曲线" = "Select a Port to View Its Curve";
 "功率时间线" = "Power Timeline";
@@ -179,11 +179,11 @@
 "C%d — 点击选中对应端口卡片" = "C%d — Select the Matching Port Card";
 "充电器示意图" = "Charger Illustration";
 "充电器实拍图" = "Charger Product Image";
-"3A · 60W 线" = "3 A · 60 W Cable";
-"5A · 100W 线" = "5 A · 100 W Cable";
-"EPR · 240W 线" = "EPR · 240 W Cable";
-"线缆限制 60W" = "Cable Limited to 60 W";
-"线缆限制 100W" = "Cable Limited to 100 W";
+"3A · 60W 线" = "3 A · 60 W";
+"5A · 100W 线" = "5 A · 100 W";
+"EPR · 240W 线" = "EPR · 240 W";
+"线缆限制 60W" = "60 W Cable";
+"线缆限制 100W" = "100 W Cable";
 
 /* Devices and Anker account */
 "当前连接" = "Current Connection";
@@ -296,8 +296,12 @@
 
 /* Advanced settings */
 
-"外观" = "Appearance";
 "窗口外观" = "Window Appearance";
+"语言" = "Language";
+"外观与语言" = "Appearance & Language";
+"重新打开 Charker 后切换语言" = "Reopen Charker to Change the Language";
+"重新打开" = "Reopen";
+"稍后" = "Later";
 "跟随系统" = "System";
 "浅色" = "Light";
 "深色" = "Dark";
@@ -368,7 +372,7 @@
 "默认品牌待机画面" = "Default Brand Standby Screen";
 "充电器三维数字孪生" = "3D Charger Digital Twin";
 "载入三维模型" = "Loading 3D Model";
-"拖动旋转 · 滚轮或捏合缩放 · 点击端口" = "Drag to Rotate · Scroll or Pinch to Zoom · Select a Port";
+"拖动旋转 · 滚轮或捏合缩放 · 点击端口" = "Drag to Rotate · Scroll to Zoom";
 "归位" = "Home";
 "水平归位" = "Level on Table";
 "恢复保存的归位视角与缩放" = "Restore the Saved Home View and Zoom";
@@ -455,7 +459,7 @@
 "各功率档位的累计时长" = "Time spent in each power band";
 "尚无负载样本" = "No Load Samples Yet";
 
-"%d 段" = "Sessions: %d";
+"%d 段" = "%d";
 "显示更多" = "Show More";
 "本次统计尚未开始" = "Session Tracking Hasn’t Started";
 "演示能耗正在生成" = "Generating Demo Energy Data";
@@ -646,7 +650,7 @@
 "%@ 自动断电倒计时" = "%@ auto-off countdown";
 "倒计时分钟数" = "Countdown in minutes";
 "自定义倒计时" = "Custom Countdown";
-"分钟" = "minutes";
+"分钟" = "min";
 
 /* 写入失败 — 后果句，状态字节进日志 */
 "连接还没就绪，命令没有发出去。" = "The connection isn’t ready yet, so nothing was sent.";
@@ -731,7 +735,7 @@
 "正在扫描…" = "Scanning…";
 "扫描附近设备" = "Scan Nearby Devices";
 "正在使用模拟设备" = "Using a Simulated Device";
-"退出模拟" = "Exit Simulation";
+"退出模拟" = "Exit Demo";
 "模拟充电器" = "Simulated Charger";
 "退出模拟并查找真实充电器" = "Exit simulation and find a real charger";
 /* A2345 dashboard and cloud connection */
@@ -754,8 +758,8 @@
 "数据已陈旧" = "Data Stale";
 "无法删除钥匙串令牌：%@" = "Could not remove the Keychain token: %@";
 "模拟" = "Simulation";
-"模拟 Prime 160W" = "Simulate Prime 160W";
-"模拟 Prime 250W" = "Simulate Prime 250W";
+"模拟 Prime 160W" = "Demo Prime 160W";
+"模拟 Prime 250W" = "Demo Prime 250W";
 "点击端口筛选单口曲线" = "Click a port to filter its power curve";
 "离线" = "Offline";
 "账号下有 %d 台 A2345；当前连接第一台。设备切换将在后续版本加入。" = "This account has %d A2345 chargers. Charker connected to the first one; device selection is planned for a later release.";
@@ -763,7 +767,7 @@
 "这个账号下没有找到已绑定的 A2345。请先在官方 Anker App 中完成绑定与 Wi-Fi 配网。" = "No bound A2345 was found on this account. Bind it and finish Wi-Fi setup in the official Anker app first.";
 "连接 Anker Prime 250W" = "Connect Anker Prime 250W";
 "模拟数据" = "Simulated Data";
-"模拟设备" = "Simulated Device";
+"模拟设备" = "Demo Device";
 "超过 15 秒没有收到新数据，当前显示最后一次读数" = "No new data for over 15 seconds · Showing the last reading";
 "未知" = "Unknown";
 "登录并连接" = "Sign In & Connect";
@@ -898,20 +902,20 @@
 "充电器正在升级固件" = "The charger is updating its firmware";
 "在「高级」里打开「允许端口开关」后才能操作" = "Turn on “Allow port switching” in Advanced first";
 "优先端口" = "Priority ports";
-"熄屏时间" = "Screen timeout";
-"旋钮方向" = "Knob direction";
-"时间格式" = "Time format";
-"显示时段" = "Display hours";
+"熄屏时间" = "Screen Timeout";
+"旋钮方向" = "Knob Direction";
+"时间格式" = "Time Format";
+"显示时段" = "Display Hours";
 "开始时间" = "Start Time";
 "结束时间" = "End Time";
-"节日屏保" = "Holiday themes";
+"节日屏保" = "Holiday Themes";
 "显示时间" = "Show time";
 "充电器不接受这个值。" = "The charger doesn't accept this value.";
 "没有保存到 Anker 账号：%@" = "Couldn't save to your Anker account: %@";
-"充电设备识别" = "Device recognition";
-"最大兼容性" = "Maximum compatibility";
+"充电设备识别" = "Device Recognition";
+"最大兼容性" = "Maximum Compatibility";
 "主题信息还没读到，稍后再试。" = "The theme details haven't loaded yet. Try again in a moment.";
-"时钟屏保" = "Clock screensaver";
+"时钟屏保" = "Clock Screensaver";
 "充电器没有换上这张主题，可能是网络不好。" = "The charger didn't switch to this theme. Its network may be weak.";
 "Wi-Fi 云端" = "Wi-Fi Cloud";
 "充电器温度过高，已启用过温保护。" = "The charger is too hot and has turned on overheat protection.";
@@ -977,7 +981,7 @@
 "我的图片" = "My Pictures";
 "云端主题" = "Cloud Themes";
 "实验室" = "Labs";
-"自定义充电模式" = "Custom charging mode";
+"自定义充电模式" = "Custom Charging Mode";
 "管理…" = "Manage…";
 "部分无人机的电池仓会充得更快。和充电设备识别不能同时打开。" = "Some drone battery hubs charge faster. Can't be on together with device recognition.";
 "充电器屏幕显示正在充电的设备型号。和最大兼容性不能同时打开。" = "The charger's screen shows the model of the device being charged. Can't be on together with maximum compatibility.";
@@ -999,7 +1003,7 @@
 "周日" = "Sun";
 "%@ 的倒计时已关闭" = "%@ countdown cancelled";
 "C1 口优先" = "C1 Priority";
-"固定分配" = "Fixed allocation";
+"固定分配" = "Fixed Allocation";
 "固定分配：%@" = "Fixed allocation: %@";
 "1 到 1435 分钟。" = "1 to 1,435 minutes.";
 "有设备插到设为 0 W 的端口时，切回 AI 模式。" = "When a device is plugged into a port set to 0 W, switch back to AI mode.";
