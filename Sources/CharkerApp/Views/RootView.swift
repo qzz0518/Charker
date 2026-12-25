@@ -7,7 +7,6 @@ struct RootView: View {
     @ObservedObject var model: AppModel
     @Namespace private var sidebarSelection
     @State private var deviceChipHovering = false
-    @Environment(\.openWindow) private var openWindow
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -38,11 +37,6 @@ struct RootView: View {
         .background(Palette.bg)
         // One saturated hue in the whole app — that includes system controls.
         .tint(Palette.accent)
-        .onAppear {
-            // Bridges scene re-creation to AppKit: the status item and Dock menu
-            // need a way to reopen this window after the user closes it.
-            model.openMainWindowAction = { openWindow(id: AppDelegate.mainWindowID) }
-        }
         .background(WindowAttachmentReader { window in
             model.mainWindowDidOpen?(window)
         })

@@ -49,7 +49,19 @@ func (a *App) StartUI() {
 	}
 
 	a.createTray()
-	a.createMainWindow()
+	a.createMainWindow(a.startsInTray(mygo.App.WasOpenedAtLogin()))
+}
+
+// startsInTray reports whether this start leaves the main window hidden: a
+// start at login does, unless there is no tray icon to open it from or the
+// setup in it is not finished.
+func (a *App) startsInTray(atLogin bool) bool {
+	if !atLogin || !a.hasTray() {
+		return false
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.prefs.InitialSetupCompleted && !a.needsA2687AccountLocked()
 }
 
 // windowSizing is MainWindowSizing: the smallest window per product, and
@@ -64,8 +76,9 @@ func windowSizing(p product.ChargerProduct) (minW, minH, w, h int) {
 
 // createMainWindow creates the main window at the overview's comfortable size
 // for the product on screen, hidden until its first page is ready to avoid a
-// white flash. MyGo sizes are device-independent.
-func (a *App) createMainWindow() {
+// white flash; with inTray it stays hidden until showMainWindow. MyGo sizes
+// are device-independent.
+func (a *App) createMainWindow(inTray bool) {
 	a.mu.Lock()
 	active := a.activeProductLocked()
 	a.mu.Unlock()
@@ -88,8 +101,10 @@ func (a *App) createMainWindow() {
 		},
 	})
 	win.OnReadyToShow(func() {
-		win.Show()
-		log.Printf("app: main window ready")
+		if !inTray {
+			win.Show()
+		}
+		log.Printf("app: main window ready (in tray: %t)", inTray)
 	})
 	// A hidden window that becomes ready-to-show before the listener above is
 	// registered (fast embedded page, production build) would never show, and a
@@ -98,6 +113,9 @@ func (a *App) createMainWindow() {
 	var loadedOnce, shown sync.Once
 	markLoaded := func() { loadedOnce.Do(func() { close(loaded) }) }
 	show := func(why string) {
+		if inTray {
+			return
+		}
 		shown.Do(func() {
 			win.Show()
 			log.Printf("app: main window shown (%s)", why)
@@ -119,7 +137,7 @@ func (a *App) createMainWindow() {
 		})
 	}
 	time.AfterFunc(3*time.Second, func() {
-		if !win.IsVisible() {
+		if !inTray && !win.IsVisible() {
 			log.Printf("app: main window still hidden after 3s; showing it")
 			show("fallback timer")
 		}

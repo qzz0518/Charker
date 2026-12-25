@@ -125,8 +125,8 @@ final class AppModel: ObservableObject {
         selectedModelScreenArtwork?.textureImage
     }
 
-    /// Set by RootView from `@Environment(\.openWindow)`: the supported way to
-    /// materialise the Window scene again after the user closed it.
+    /// Set by DeviceCommands from `@Environment(\.openWindow)`: the supported
+    /// way to materialise a Window scene that SwiftUI has not built.
     var openMainWindowAction: (() -> Void)?
     /// Set by AppDelegate: sizes a freshly opened main window.
     var mainWindowDidOpen: ((NSWindow) -> Void)?

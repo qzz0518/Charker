@@ -104,8 +104,12 @@ private struct MainWindowContent: View {
 private struct DeviceCommands: Commands {
     @ObservedObject var model: AppModel
     let openMainWindow: () -> Void
+    @Environment(\.openWindow) private var openWindow
 
     var body: some Commands {
+        // The menu bar is built at every launch; the window is not. Started as
+        // a login item, SwiftUI leaves it out until something opens it.
+        let _ = model.openMainWindowAction = { openWindow(id: AppDelegate.mainWindowID) }
         CommandMenu("设备") {
             if !model.usesA2345 {
                 Button("重新连接充电器") { model.reconnect() }
@@ -318,16 +322,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.mainWindowIsOpen = true
         NSApp.activate(ignoringOtherApps: true)
         if mainWindow() == nil {
-            // SwiftUI has not built the scene yet. RootView bridges
-            // @Environment(\.openWindow) into the model on first render — the
-            // supported way to materialise a SwiftUI Window — with the legacy
-            // responder-chain poke as the fallback for the never-rendered case.
+            // SwiftUI has not built the scene yet, as after a start at login.
             // A closed window stays in NSApp.windows and takes the path below.
-            if let openWindow = model.openMainWindowAction {
-                openWindow()
-            } else {
-                NSApp.sendAction(#selector(NSWindow.newWindowForTab(_:)), to: nil, from: nil)
-            }
+            model.openMainWindowAction?()
         }
         if let window = mainWindow() {
             mainWindowShown(window)
