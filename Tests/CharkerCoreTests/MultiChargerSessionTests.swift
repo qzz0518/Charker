@@ -23,6 +23,7 @@ private final class MultiChargerTransport: ChargerTransport, @unchecked Sendable
     private var wanted: [UUID] = []
     private var linked: UUID?
     private var scanning = false
+    private var asleep = false
     private var log: [Call] = []
 
     init(devices: [UUID: MockA2687Device], inRange: Set<UUID>) {
@@ -59,7 +60,7 @@ private final class MultiChargerTransport: ChargerTransport, @unchecked Sendable
     private func request(_ identifiers: [UUID], call: Call) {
         let target: UUID? = lock.withLock {
             log.append(call)
-            guard linked == nil else { return nil }
+            guard linked == nil, !asleep else { return nil }
             wanted = identifiers
             return identifiers.first(where: inRange.contains)
         }
@@ -144,7 +145,7 @@ private final class MultiChargerTransport: ChargerTransport, @unchecked Sendable
     func startScanning() {
         let publish: Bool = lock.withLock {
             log.append(.startScanning)
-            guard !scanning else { return false }
+            guard !scanning, !asleep else { return false }
             scanning = true
             return true
         }
@@ -158,6 +159,11 @@ private final class MultiChargerTransport: ChargerTransport, @unchecked Sendable
             return true
         }
         if publish { continuation.yield(.scanning(false)) }
+    }
+
+    func setAsleep(_ asleep: Bool) {
+        lock.withLock { self.asleep = asleep }
+        if asleep { disconnect() }
     }
 
     func disconnect() {
@@ -578,5 +584,141 @@ final class MultiChargerSessionTests: XCTestCase {
         XCTAssertNil(transport.linkedID)
         let snapshot = await session.current
         XCTAssertEqual(snapshot.phase, .scanning)
+    }
+
+    /// Issue #10: a held link wakes the Mac about once a second. Nothing may
+    /// bring one back before the Mac is awake: not the retry a late drop
+    /// starts, not the radio coming on, not an explicit reconnect.
+    func testNothingConnectsWhileTheMacSleeps() async throws {
+        let transport = makeTransport(inRange: [home, office])
+        let session = makeSession(transport, remembered: [home, office])
+        await session.start(preferred: home)
+        defer { Task { await session.stop() } }
+        _ = try await waitFor(session, live(on: home))
+
+        await session.setAsleep(true)
+        XCTAssertNil(transport.linkedID)
+
+        transport.injectStaleDisconnect()
+        transport.setBluetooth(on: false)
+        transport.setBluetooth(on: true)
+        await session.reconnectNow()
+        try await Task.sleep(for: .milliseconds(900))
+        XCTAssertNil(transport.linkedID)
+        let asleep = await session.current
+        XCTAssertFalse(asleep.phase.isLive)
+        XCTAssertNotNil(asleep.telemetry, "the last reading stays, marked stale")
+
+        await session.setAsleep(false)
+        _ = try await waitFor(session, live(on: home))
+    }
+
+    /// The app holds up the Mac's sleep by blocking the main thread until the
+    /// charger is let go of, so nothing in here may need that thread.
+    @MainActor
+    func testLettingGoForSleepDoesNotNeedTheMainThread() async throws {
+        let transport = makeTransport(inRange: [home])
+        let session = makeSession(transport, remembered: [home])
+        await session.start(preferred: home)
+        defer { Task { await session.stop() } }
+        _ = try await waitFor(session, live(on: home))
+
+        func blockUntilReleased() -> DispatchTimeoutResult {
+            let released = DispatchSemaphore(value: 0)
+            Task.detached {
+                await session.setAsleep(true)
+                released.signal()
+            }
+            return released.wait(timeout: .now() + 5)
+        }
+        XCTAssertEqual(blockUntilReleased(), .success)
+        XCTAssertNil(transport.linkedID)
+    }
+
+    /// However long the sleep was, the charger in use before it comes first.
+    func testWakingGoesBackToTheChargerInUseBeforeTheSleep() async throws {
+        let transport = makeTransport(inRange: [home, office])
+        let session = makeSession(transport, remembered: [home, office], headStart: .milliseconds(100))
+        await session.start(preferred: home)
+        defer { Task { await session.stop() } }
+        _ = try await waitFor(session, live(on: home))
+        await session.connect(to: office)
+        _ = try await waitFor(session, live(on: office))
+
+        await session.setAsleep(true)
+        try await Task.sleep(for: .milliseconds(300))
+        await session.setAsleep(false)
+
+        XCTAssertEqual(transport.connectCalls.last, .exclusive(office))
+        _ = try await waitFor(session, live(on: office))
+    }
+
+    /// A reconnect or a pick the lid cut short must not stay pinned either.
+    func testWakingElsewhereAfterAPickCutShortFallsOver() async throws {
+        let transport = makeTransport(inRange: [])
+        let session = makeSession(transport, remembered: [home, office])
+        await session.start(preferred: home)
+        defer { Task { await session.stop() } }
+        await session.connect(to: home)
+
+        await session.setAsleep(true)
+        transport.setInRange(office, true)
+        await session.setAsleep(false)
+
+        XCTAssertEqual(transport.connectCalls.last, .exclusive(home))
+        _ = try await waitFor(session, live(on: office))
+    }
+
+    func testWakingElsewhereFallsOverToTheChargerThatIsThere() async throws {
+        let transport = makeTransport(inRange: [home])
+        let session = makeSession(transport, remembered: [home, office])
+        await session.start(preferred: home)
+        defer { Task { await session.stop() } }
+        _ = try await waitFor(session, live(on: home))
+
+        await session.setAsleep(true)
+        transport.setInRange(home, false)
+        transport.setInRange(office, true)
+        await session.setAsleep(false)
+
+        _ = try await waitFor(session, live(on: office))
+    }
+
+    /// Adding a charger only lists; waking must not turn that into a connect.
+    func testWakingDuringAnAddKeepsListing() async throws {
+        let transport = makeTransport(inRange: [home, office])
+        let session = makeSession(transport, remembered: [home])
+        await session.start(preferred: home)
+        defer { Task { await session.stop() } }
+        _ = try await waitFor(session, live(on: home))
+        await session.browseForNewCharger()
+        _ = try await waitFor(session) { $0.isScanning }
+
+        await session.setAsleep(true)
+        _ = try await waitFor(session) { !$0.isScanning }
+        await session.setAsleep(false)
+
+        _ = try await waitFor(session) { $0.isScanning }
+        XCTAssertNil(transport.linkedID)
+    }
+
+    /// Bluetooth switched off before the sleep: waking says so, and turning it
+    /// on afterwards still reconnects.
+    func testWakingWithBluetoothOffWaitsForIt() async throws {
+        let transport = makeTransport(inRange: [home])
+        let session = makeSession(transport, remembered: [home])
+        await session.start(preferred: home)
+        defer { Task { await session.stop() } }
+        _ = try await waitFor(session, live(on: home))
+        await session.setAsleep(true)
+        transport.setBluetooth(on: false)
+        _ = try await waitFor(session) { $0.phase == .bluetoothUnavailable(.poweredOff) }
+
+        await session.setAsleep(false)
+        let awake = await session.current
+        XCTAssertEqual(awake.phase, .bluetoothUnavailable(.poweredOff))
+
+        transport.setBluetooth(on: true)
+        _ = try await waitFor(session, live(on: home))
     }
 }

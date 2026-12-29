@@ -49,6 +49,9 @@ public final class CoreBluetoothTransport: NSObject, ChargerTransport, @unchecke
     /// Starting at `true` let the first CoreBluetooth state callback race ahead
     /// of the queued browse request and attach a system-connected charger.
     private var autoConnect = false
+    /// The Mac is asleep. CoreBluetooth keeps calling back during a DarkWake,
+    /// and a radio reported as powered on would otherwise reconnect by itself.
+    private var asleep = false
     /// Peripherals must be retained or CoreBluetooth drops them before we connect.
     private var seen: [UUID: CBPeripheral] = [:]
     private var announced: [UUID: (rssi: Int, at: Date)] = [:]
@@ -138,13 +141,15 @@ public final class CoreBluetoothTransport: NSObject, ChargerTransport, @unchecke
     }
 
     public func disconnect() {
-        queue.async {
-            self.stopScanLocked()
-            if let peripheral = self.peripheral {
-                self.central?.cancelPeripheralConnection(peripheral)
-            }
-            // Also withdraws every outstanding connect.
-            self.teardownLocked(reason: nil, notify: false)
+        queue.async { self.disconnectLocked() }
+    }
+
+    public func setAsleep(_ asleep: Bool) {
+        // Synchronous: the Mac sleeps on once the caller is done, so the link
+        // has to be let go of by then.
+        queue.sync {
+            self.asleep = asleep
+            if asleep { self.disconnectLocked() }
         }
     }
 
@@ -202,7 +207,7 @@ public final class CoreBluetoothTransport: NSObject, ChargerTransport, @unchecke
     }
 
     private func beginConnect() {
-        guard let central, central.state == .poweredOn, peripheral == nil else { return }
+        guard !asleep, let central, central.state == .poweredOn, peripheral == nil else { return }
 
         // The charger stops advertising completely while any client holds it — a
         // phone app, or a stale copy of this one. Scanning then finds nothing, and
@@ -251,7 +256,7 @@ public final class CoreBluetoothTransport: NSObject, ChargerTransport, @unchecke
     }
 
     private func scan() {
-        guard let central, central.state == .poweredOn,
+        guard !asleep, let central, central.state == .poweredOn,
               peripheral == nil, !isScanning else { return }
         isScanning = true
         continuation.yield(.scanning(true))
@@ -267,7 +272,7 @@ public final class CoreBluetoothTransport: NSObject, ChargerTransport, @unchecke
         // A connect issued while the radio is off is dropped by CoreBluetooth
         // with no callback. Recorded as pending it would block every later
         // request; left out, the power-on callback asks again for the targets.
-        guard central?.state == .poweredOn else { return }
+        guard !asleep, central?.state == .poweredOn else { return }
         // A picker browse keeps its scan: a saved charger re-requested behind
         // it must not freeze the list the user is reading.
         if autoConnect { stopScanLocked() }
@@ -298,6 +303,13 @@ public final class CoreBluetoothTransport: NSObject, ChargerTransport, @unchecke
     private func cancelLocked(_ target: CBPeripheral) {
         guard let central, central.state == .poweredOn else { return }
         central.cancelPeripheralConnection(target)
+    }
+
+    private func disconnectLocked() {
+        stopScanLocked()
+        if let peripheral { cancelLocked(peripheral) }
+        // Also withdraws every outstanding connect.
+        teardownLocked(reason: nil, notify: false)
     }
 
     private func teardownLocked(reason: String?, notify: Bool) {

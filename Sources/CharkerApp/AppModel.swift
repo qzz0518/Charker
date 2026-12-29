@@ -248,6 +248,10 @@ final class AppModel: ObservableObject {
     private var chargerSettingClearTask: Task<Void, Never>?
     private var chargerSettingVerificationTask: Task<Void, Never>?
     private var isRunning = false
+    /// From the Mac starting to sleep until it is fully awake again. The
+    /// DarkWakes in between, with the lid closed, still count as asleep.
+    @Published private var isAsleep = false
+    private var sleepObserver: AnyCancellable?
     private var isApplyingLoginItem = false
     /// When demo mode hands back to a first-time real-device session, open that
     /// new session as a picker instead of letting it auto-attach to whichever
@@ -368,11 +372,43 @@ final class AppModel: ObservableObject {
     func start() {
         guard !isRunning else { return }
         isRunning = true
+        observeSleep()
         refreshPortShutdownSchedules()
         if preferences.initialSetupCompleted {
             buildSession()
         }
         reconcileMatter()
+    }
+
+    private func observeSleep() {
+        let center = NSWorkspace.shared.notificationCenter
+        sleepObserver = center.publisher(for: NSWorkspace.willSleepNotification).map { _ in true }
+            .merge(with: center.publisher(for: NSWorkspace.didWakeNotification).map { _ in false })
+            .sink { [weak self] in self?.setAsleep($0) }
+    }
+
+    /// The 160W's reports keep waking a sleeping Mac (issue #10). The A2345's
+    /// come over the network every few seconds, which very likely does the
+    /// same, so both are let go of until the Mac is awake.
+    private func setAsleep(_ asleep: Bool) {
+        guard asleep != isAsleep else { return }
+        isAsleep = asleep
+        diagnostics.record("POWER", asleep ? "sleep: letting go of the charger" : "awake: reconnecting")
+        guard asleep else {
+            // The cloud loop picks up by itself now that `isAsleep` is clear.
+            Task { await session?.setAsleep(false) }
+            return
+        }
+        a2345MQTTSubscriber?.stop()
+        guard let session else { return }
+        // The Mac sleeps on as soon as this returns, so wait for the link to
+        // be let go of. Detached: this thread is the one waiting.
+        let released = DispatchSemaphore(value: 0)
+        Task.detached(priority: .userInitiated) {
+            await session.setAsleep(true)
+            released.signal()
+        }
+        _ = released.wait(timeout: .now() + 1)
     }
 
     func stop() {
@@ -1287,6 +1323,12 @@ final class AppModel: ObservableObject {
         var lastFailure = L10n.text("A2345 云端连接已中断。")
         var reconnectBudget = A2345ReconnectBudget()
         while isCurrentA2345Cloud(generation) {
+            if isAsleep {
+                _ = await $isAsleep.values.first { !$0 }
+                // The sleep was no failure. Tries for about a minute and a
+                // half, since the network can take a while to come back.
+                reconnectBudget = A2345ReconnectBudget(maximumConsecutiveFailures: 10)
+            }
             guard isCurrentA2345Cloud(generation) else { return }
             a2345Snapshot.phase = reconnectBudget.consecutiveFailures == 0
                 ? .connecting
@@ -1303,6 +1345,8 @@ final class AppModel: ObservableObject {
                     clientID: credentials.clientID(randomSuffix: UInt32.random(in: 0..<100_000))
                 ))
                 guard isCurrentA2345Cloud(generation) else { return }
+                // Fell asleep while fetching these: back to waiting.
+                if isAsleep { continue }
                 a2345MQTTSubscriber = subscriber
                 subscriber.start()
 
@@ -1368,7 +1412,8 @@ final class AppModel: ObservableObject {
             }
 
             guard isCurrentA2345Cloud(generation) else { return }
-            guard reconnectBudget.recordFailure() else { break }
+            // Letting go for sleep must not use up the last try.
+            guard reconnectBudget.recordFailure() || isAsleep else { break }
             a2345StaleTask?.cancel()
             a2345StaleTask = nil
             var reconnecting = a2345Snapshot

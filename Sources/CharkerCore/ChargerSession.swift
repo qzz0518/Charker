@@ -130,6 +130,9 @@ public actor ChargerSession {
     /// The charger ``browseForNewCharger()`` let go of, so leaving the browse
     /// without a pick gives it back its head start.
     private var releasedForBrowse: UUID?
+    private var asleep = false
+    /// The charger let go of for sleep, which gets its head start on waking.
+    private var chargerBeforeSleep: UUID?
     /// False while the session only lists nearby devices (a first connection,
     /// adding a charger): nothing may connect until the user picks one.
     private var autoConnecting = true
@@ -261,6 +264,39 @@ public actor ChargerSession {
         exclusiveTarget = linked
         lostCharger = nil
         set(phase: .connecting)
+        requestConnection()
+    }
+
+    /// Lets go of the charger while the Mac sleeps and goes back to it after.
+    ///
+    /// A held link keeps waking the Mac: the charger reports about once a
+    /// second without being asked, so stopping the poll alone changes nothing
+    /// (issue #10). Outstanding connects go too, because a charger that was
+    /// just let go of starts advertising.
+    public func setAsleep(_ asleep: Bool) {
+        // The simulator has no radio to quiet.
+        guard asleep != self.asleep, !snapshot.isDemo else { return }
+        self.asleep = asleep
+        if asleep {
+            // A pick or a reconnect cut short gets the head start too, instead
+            // of staying pinned: the Mac may wake somewhere else.
+            chargerBeforeSleep = exclusiveTarget ?? linkedPeripheralID ?? lostCharger?.id
+            exclusiveTarget = nil
+        }
+        transport.setAsleep(asleep)
+        guard !stopped else { return }
+        // On waking this clears whatever a late event started during the sleep.
+        dropLink()
+        guard autoConnecting else {
+            if !asleep { transport.startScanning() }
+            return
+        }
+        // With Bluetooth off, the power-on event is what moves things along.
+        if snapshot.bluetooth.isUsable { set(phase: .connecting) }
+        guard !asleep else { return }
+        backoffAttempt = 0
+        lostCharger = chargerBeforeSleep.map { ($0, ContinuousClock.now + config.lostChargerHeadStart) }
+        chargerBeforeSleep = nil
         requestConnection()
     }
 

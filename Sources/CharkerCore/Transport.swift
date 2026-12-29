@@ -122,11 +122,15 @@ public protocol ChargerTransport: AnyObject, Sendable {
     func startScanning()
     func stopScanning()
     func disconnect()
+    /// Falling asleep lets go of the link before returning. Until waking the
+    /// radio stays quiet: a connect or a scan asked for does not start.
+    func setAsleep(_ asleep: Bool)
     func write(_ bytes: [UInt8]) async throws
 }
 
 public extension ChargerTransport {
     func startScanning() {}
     func stopScanning() {}
+    func setAsleep(_ asleep: Bool) {}
     func connect(to identifier: UUID) { connect(preferred: [identifier]) }
 }
