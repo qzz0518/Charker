@@ -6,6 +6,17 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>Charker</title>
         <item>
+            <title>0.5.13</title>
+            <pubDate>Wed, 30 Dec 2026 18:08:49 +0900</pubDate>
+            <sparkle:fullReleaseNotesLink>https://qzz0518.github.io/Charker/updates.html</sparkle:fullReleaseNotesLink>
+            <sparkle:version>21</sparkle:version>
+            <sparkle:shortVersionString>0.5.13</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <sparkle:releaseNotesLink sparkle:edSignature="708SdZhhqlDHeQet2LyyvrlYs1tXwhC44r5fpCu8hMtMMxcVkNDMNPGX3JbYmgZ7MIzTbdsDLo2/KNruNRFEAw==" sparkle:length="3410">https://qzz0518.github.io/Charker/Charker-0.5.13.html</sparkle:releaseNotesLink>
+            <sparkle:releaseNotesLink xml:lang="zh" sparkle:edSignature="bl4GIWffI5MrOAgO6gxcXTptA74IE0v+KcRfQ9Ysy5dh5vDm0z5FXMrsK/WCezOSGBEVCeXGaL6kk3TBuBFBAQ==" sparkle:length="3369">https://qzz0518.github.io/Charker/Charker-0.5.13.zh.html</sparkle:releaseNotesLink>
+            <enclosure url="https://github.com/qzz0518/Charker/releases/download/v0.5.13/Charker-0.5.13.dmg" length="20333816" type="application/octet-stream" sparkle:edSignature="PNll974V4U0zcOzg4PmUTUw7ic9rhn2Idc/GvOYQwAvjA4k59vl9O649u0aLiXoUbZfKjeDsv9ZfOWe+LBrgBQ=="/>
+        </item>
+        <item>
             <title>0.5.12</title>
             <pubDate>Fri, 25 Dec 2026 15:22:07 +0900</pubDate>
             <sparkle:fullReleaseNotesLink>https://qzz0518.github.io/Charker/updates.html</sparkle:fullReleaseNotesLink>
@@ -224,6 +235,6 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: O2Y84rRBCZq5dzf9B56zsbk3KchE1E9QjrNvgfpx4Lx+lmUeN6pRgi2O2r8GJ3DbM9e4DOP3tWoHP9aFyy8MAw==
-length: 24578
+edSignature: uJ6NyJf/oA6sQHL+wavMfOljA3XB/PWFrH4mW295h54d6xLXeuLB3ABz934pxM4TXFF9NTTm8XZBrGfKN1yMCg==
+length: 25823
 -->
